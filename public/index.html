@@ -590,7 +590,7 @@ footer .logo .lw{color:#fff}
     <div class="ue-chips">
       <div class="ue-chip"><b id="chipFee">7j/7</b><span>11h–14h30 · 18h–23h</span></div>
       <div class="ue-chip"><b id="chipDelay">~20 min</b><span id="chipDelayLbl">Préparation</span></div>
-      <div class="ue-chip"><b>8 km</b><span>1 € / km</span></div>
+      <div class="ue-chip"><b>8 km</b><span>Livraison dès 5 €</span></div>
     </div>
   </div>
   <div class="reorder" id="reorder">
@@ -625,7 +625,7 @@ footer .logo .lw{color:#fff}
     </div>
     <div class="ue-card">
       <h4>Livraison dans le Cambrésis</h4>
-      <p class="mini-note" style="margin:0 0 8px">1 € par km, jusqu'à 8 km · sans minimum de commande</p>
+      <p class="mini-note" style="margin:0 0 8px">5 € jusqu'à 5 km, puis +1 € par km · jusqu'à 8 km · sans minimum de commande</p>
       <table class="ztable" id="ztable"></table>
       <label class="f zcheck">Est-ce qu'on vous livre ?</label>
       <select class="f-in" id="zSelect"></select>
@@ -750,10 +750,11 @@ const TACOS_SIZES = [{k:"M",n:"Tacos M",v:1,p:7.00},{k:"L",n:"Tacos L",v:2,p:9.0
 const FRIES_SIDE = [{k:"Moyenne",n:"Frites moyenne",p:3.50},{k:"Grande",n:"Grande frites",p:4.50}];
 const TACOS_MEATS = ["Kebab","Poulet","Steak haché","Merguez","Kefta","Mexicanos","Fricandelle","Tenders","Cordon bleu"];
 
-/* Livraison : 8 km maximum, 1 € par km (distance de la commune depuis le restaurant) */
+/* Livraison : 8 km maximum. 5 € jusqu'à 5 km, puis +1 € par km supplémentaire (distance de la commune depuis le restaurant) */
 const MAX_KM = 8;
-const PRICE_PER_KM = 1.00;
-const ZONES = Array.from({length:MAX_KM},(_,i)=>({max:i+1, fee:(i+1)*PRICE_PER_KM}));
+const BASE_KM = 5, BASE_FEE = 5.00, PRICE_PER_KM = 1.00;
+const deliveryFee = km => BASE_FEE + Math.max(0, Math.ceil(km) - BASE_KM) * PRICE_PER_KM;
+const ZONES = Array.from({length:MAX_KM},(_,i)=>({max:i+1, fee:deliveryFee(i+1)}));
 /* Distances indicatives depuis le 16 rue du Général de Gaulle (à remplacer par un vrai calcul d'adresse) */
 const COMMUNES = [["Cambrai",1],["Neuville-Saint-Rémy",2],["Escaudœuvres",3],["Proville",3],["Tilloy-lez-Cambrai",3],["Fontaine-Notre-Dame",4],["Awoingt",5],["Cauroir",5],["Niergnies",5],["Raillencourt-Sainte-Olle",5],["Ramillies",5],["Naves",6],["Sailly-lez-Cambrai",6],["Cantaing-sur-Escaut",6],["Noyelles-sur-Escaut",7],["Rumilly-en-Cambrésis",7],["Thun-l'Évêque",7],["Marcoing",8],["Bourlon",9],["Masnières",9],["Iwuy",10],["Avesnes-les-Aubert",11],["Beauvois-en-Cambrésis",12],["Caudry",16],["Solesmes",19],["Le Cateau-Cambrésis",24],["Douai",25],["Valenciennes",30]];
 const MIN_DELIVERY = 0;   /* pas de minimum de commande */
@@ -951,7 +952,7 @@ function zoneText(name){
              : {ok:true,km,z,fee:ZONES[z].fee,msg:`On livre à ${name} (~${km} km) · frais de livraison ${eur(ZONES[z].fee)}`};
 }
 const prevMax = i => i?ZONES[i-1].max:0;
-$("#ztable").innerHTML=COMMUNES.filter(c=>c[1]<=MAX_KM).map(([n,km])=>`<tr><td><span class="zdot" style="background:var(--herb)"></span>${esc(n)} · ~${km} km</td><td>${eur(km*PRICE_PER_KM)}</td></tr>`).join("")+`<tr><td><span class="zdot" style="background:#ccc"></span>Plus de ${MAX_KM} km</td><td style="color:var(--flame-d)">Pas de livraison</td></tr>`;
+$("#ztable").innerHTML=COMMUNES.filter(c=>c[1]<=MAX_KM).map(([n,km])=>`<tr><td><span class="zdot" style="background:var(--herb)"></span>${esc(n)} · ~${km} km</td><td>${eur(deliveryFee(km))}</td></tr>`).join("")+`<tr><td><span class="zdot" style="background:#ccc"></span>Plus de ${MAX_KM} km</td><td style="color:var(--flame-d)">Pas de livraison</td></tr>`;
 const communeOptions = sel => `<option value="">Choisissez votre commune…</option>`+COMMUNES.map(([n,km])=>`<option ${sel===n?"selected":""}>${esc(n)}</option>`).join("");
 $("#zSelect").innerHTML=communeOptions("");
 $("#zSelect").onchange=e=>{const r=zoneText(e.target.value),el=$("#zRes");if(!r){el.className="zres";return;}el.className="zres "+(r.ok?"ok":"ko");el.textContent=(r.ok?"✅ ":"⛔ ")+r.msg;};
@@ -1215,7 +1216,7 @@ function renderStepCheckout(){
     ${pendingNote()}<div class="totals"><span>Sous-total</span><span>${eur(subtotal())}</span></div>
     <div class="totals"><span>Frais de service</span><span>${eur(SERVICE_FEE)}</span></div>
     ${payDiscount()?`<div class="totals discount"><span>Réduction paiement ${del?"à la livraison":"au retrait"}</span><span>−${eur(payDiscount())}</span></div>`:""}
-    ${del?`<div class="totals"><span>Livraison${z&&z.ok?` (~${z.km} km × ${eur(PRICE_PER_KM)})`:""}</span><span>${z&&z.ok?eur(fee()):"—"}</span></div>`:""}
+    ${del?`<div class="totals"><span>Livraison${z&&z.ok?` (~${z.km} km)`:""}</span><span>${z&&z.ok?eur(fee()):"—"}</span></div>`:""}
     <div class="totals big"><span>Total</span><span>${eur(total())}</span></div>
     ${warn?`<p class="warn">${warn}</p>`:""}
     <p class="mini-note" style="margin:4px 0 8px">En commandant, vous acceptez nos <a href="#" data-legal="cgv">CGV</a>. Plats préparés à la demande : pas de droit de rétractation.</p>
@@ -1643,7 +1644,7 @@ const LEGAL = {
   <h3>2. Produits et prix</h3><p>Les plats sont décrits sur la carte en ligne. Les prix sont indiqués en euros TTC. Chaque commande passée sur le site comprend des frais de service de ${eur(SERVICE_FEE)}. Une réduction de ${eur(PAY_DISCOUNT)} est accordée sur les commandes payées au retrait ou à la livraison (espèces ou carte bancaire sur le terminal du restaurant). Les frais de service, de livraison et la réduction éventuelle sont affichés avant la validation de la commande. Le restaurant peut modifier ses prix à tout moment ; le prix appliqué est celui affiché au moment de la commande.</p>
   <h3>3. Commande</h3><p>La commande est ferme dès que vous cliquez sur le bouton de validation. Vous recevez par e-mail la confirmation de votre commande (détail, prix, frais, mode de retrait ou de livraison) et pouvez suivre son avancement en ligne. En cas de produit indisponible, le restaurant vous contacte par téléphone.</p>
   <h3>4. Paiement</h3><p>Par carte bancaire en ligne (paiement sécurisé, vos données bancaires ne transitent pas par le restaurant) ou au retrait / à la livraison : espèces ou carte bancaire sur le terminal du restaurant (réduction de ${eur(PAY_DISCOUNT)}).</p>
-  <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, sans minimum de commande. Frais de livraison : ${eur(PRICE_PER_KM)} par kilomètre entre le restaurant et la commune de livraison (distances indicatives affichées sur le site). Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence.</p>
+  <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, sans minimum de commande. Frais de livraison : ${eur(BASE_FEE)} jusqu'à ${BASE_KM} km du restaurant, puis ${eur(PRICE_PER_KM)} par kilomètre supplémentaire (distances indicatives par commune affichées sur le site). Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence.</p>
   <h3>6. Droit de rétractation</h3><p>Conformément à l'article L221-28, 4° du Code de la consommation, le droit de rétractation ne s'applique pas aux plats préparés, qui sont des biens susceptibles de se détériorer rapidement. Pour annuler une commande avant sa préparation, appelez le 03 27 74 12 88.</p>
   <h3>7. Réclamations</h3><p>Pour toute réclamation (erreur, produit manquant), contactez le restaurant au 03 27 74 12 88 ou à fahimnait@gmail.com.</p>
   <h3>8. Médiation de la consommation</h3><p>Les coordonnées du médiateur de la consommation seront indiquées prochainement. En attendant, pour tout litige, contactez le restaurant au 03 27 74 12 88.</p>
