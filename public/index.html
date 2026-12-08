@@ -752,14 +752,14 @@ const TACOS_MEATS = ["Kebab","Poulet","Steak haché","Merguez","Kefta","Mexicano
 /* Livraison : rayon max 15 km, frais par palier (montants à définir avec le restaurant) */
 const MAX_KM = 15;
 const ZONES = [
-  {max:3,  fee:1.5, color:"#3f8f4d"},
-  {max:7,  fee:2.5, color:"#8bbf4e"},
-  {max:11, fee:3.5, color:"#f6b52e"},
-  {max:15, fee:4.5, color:"#e8431b"},
+  {max:3,  fee:2.5, color:"#3f8f4d"},
+  {max:7,  fee:3.5, color:"#8bbf4e"},
+  {max:11, fee:5.0, color:"#f6b52e"},
+  {max:15, fee:7.0, color:"#e8431b"},
 ];
 /* Distances indicatives depuis le 16 rue du Général de Gaulle (à remplacer par un vrai calcul d'adresse) */
 const COMMUNES = [["Cambrai",1],["Neuville-Saint-Rémy",2],["Escaudœuvres",3],["Proville",3],["Tilloy-lez-Cambrai",3],["Fontaine-Notre-Dame",4],["Awoingt",5],["Cauroir",5],["Niergnies",5],["Raillencourt-Sainte-Olle",5],["Ramillies",5],["Naves",6],["Sailly-lez-Cambrai",6],["Cantaing-sur-Escaut",6],["Noyelles-sur-Escaut",7],["Rumilly-en-Cambrésis",7],["Thun-l'Évêque",7],["Marcoing",8],["Bourlon",9],["Masnières",9],["Iwuy",10],["Avesnes-les-Aubert",11],["Beauvois-en-Cambrésis",12],["Caudry",16],["Solesmes",19],["Le Cateau-Cambrésis",24],["Douai",25],["Valenciennes",30]];
-const MIN_DELIVERY = 10;
+const MIN_DELIVERY = 0;   /* pas de minimum de commande */
 /* Réduction pour paiement au retrait / à la livraison (espèces ou CB sur le TPE).
    Une réduction liée au moyen de paiement est autorisée ; un supplément ne l'est pas (art. L112-12 CMF). */
 const SERVICE_FEE = 1.00;   /* frais de service : toute commande passée sur le site */
@@ -1646,7 +1646,7 @@ const LEGAL = {
   <h3>2. Produits et prix</h3><p>Les plats sont décrits sur la carte en ligne. Les prix sont indiqués en euros TTC. Chaque commande passée sur le site comprend des frais de service de ${eur(SERVICE_FEE)}. Une réduction de ${eur(PAY_DISCOUNT)} est accordée sur les commandes payées au retrait ou à la livraison (espèces ou carte bancaire sur le terminal du restaurant). Les frais de service, de livraison et la réduction éventuelle sont affichés avant la validation de la commande. Le restaurant peut modifier ses prix à tout moment ; le prix appliqué est celui affiché au moment de la commande.</p>
   <h3>3. Commande</h3><p>La commande est ferme dès que vous cliquez sur le bouton de validation. Vous recevez par e-mail la confirmation de votre commande (détail, prix, frais, mode de retrait ou de livraison) et pouvez suivre son avancement en ligne. En cas de produit indisponible, le restaurant vous contacte par téléphone.</p>
   <h3>4. Paiement</h3><p>Par carte bancaire en ligne (paiement sécurisé, vos données bancaires ne transitent pas par le restaurant) ou au retrait / à la livraison : espèces ou carte bancaire sur le terminal du restaurant (réduction de ${eur(PAY_DISCOUNT)}).</p>
-  <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, à partir de ${eur(MIN_DELIVERY)} de commande, avec des frais selon la distance. Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence.</p>
+  <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, sans minimum de commande, avec des frais selon la distance (${ZONES.map((z,i)=>`zone ${i+1} : ${eur(z.fee)}`).join(", ")}). Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence.</p>
   <h3>6. Droit de rétractation</h3><p>Conformément à l'article L221-28, 4° du Code de la consommation, le droit de rétractation ne s'applique pas aux plats préparés, qui sont des biens susceptibles de se détériorer rapidement. Pour annuler une commande avant sa préparation, appelez le 03 27 74 12 88.</p>
   <h3>7. Réclamations</h3><p>Pour toute réclamation (erreur, produit manquant), contactez le restaurant au 03 27 74 12 88 ou à fahimnait@gmail.com.</p>
   <h3>8. Médiation de la consommation</h3><p>Les coordonnées du médiateur de la consommation seront indiquées prochainement. En attendant, pour tout litige, contactez le restaurant au 03 27 74 12 88.</p>
