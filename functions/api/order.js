@@ -9,6 +9,7 @@ export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json();
     o = computeOrder(body);
+    if (o.pay === "cb" && !(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET)) throw new Error("Le paiement en ligne arrive bientôt : choisissez le paiement au retrait ou à la livraison");
   } catch (e) {
     return json({ error: e.message || "Commande invalide" }, 400);
   }

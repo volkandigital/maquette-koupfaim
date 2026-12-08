@@ -1203,7 +1203,7 @@ function renderStepCheckout(){
     <label class="f">Note pour la cuisine</label><input class="f-in" id="fNote" value="${esc(order.note)}" placeholder="Bien cuit, sans piment…">
     <label class="f">Paiement</label>
     <div class="pay">
-      <label><input type="radio" name="pay" value="cb" ${order.pay==="cb"?"checked":""}> 💳 Carte bancaire en ligne <small style="color:var(--muted)">· paiement sécurisé</small></label>
+      ${CB_ON?`<label><input type="radio" name="pay" value="cb" ${order.pay==="cb"?"checked":""}> 💳 Carte bancaire en ligne <small style="color:var(--muted)">· paiement sécurisé</small></label>`:`<p class="mini-note">💳 Paiement par carte en ligne bientôt disponible.</p>`}
       <label><input type="radio" name="pay" value="boutique" ${order.pay==="boutique"?"checked":""}> 🤝 ${del?"À la livraison":"Au retrait"} : espèces ou carte <b style="color:var(--herb)">−${eur(PAY_DISCOUNT)}</b></label>
     </div>`;
   $("#back").onclick=()=>{grab();step="cart";renderCart();};
@@ -1225,6 +1225,9 @@ function renderStepCheckout(){
     <button class="btn btn-primary full" id="place" ${warn?"disabled":""}>${order.pay==="cb"?"Commander et payer":"Commander avec obligation de paiement"} · ${eur(total())}</button>`;
   $("#place").onclick=place;
 }
+/* Paiement en ligne activé seulement quand Stripe est configuré côté serveur */
+let CB_ON=false;
+fetch("/api/config").then(r=>r.json()).then(c=>{CB_ON=!!c.cb; if(!CB_ON&&order.pay==="cb") order.pay="boutique"; renderCart();}).catch(()=>{ if(order.pay==="cb") order.pay="boutique"; });
 function grab(){
   const v=s=>{const el=$(s);return el?el.value:undefined;};
   order.slot=v("#fSlot")??order.slot; order.name=v("#fName")??order.name; order.tel=v("#fTel")??order.tel; order.email=v("#fEmail")??order.email;
