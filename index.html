@@ -1536,7 +1536,7 @@ const ALLERG = ["Gluten (pain, panure)","Crustacés","Œufs (mayonnaise, sauces)
 const LEGAL = {
  mentions:()=>`<h2>Mentions légales</h2>
   <h3>Éditeur du site</h3>
-  <p>GOURAYA, SAS au capital de ${T("[capital]")} €, exploitant le restaurant Le Koup'Faim<br>Siège : 16 rue du Général de Gaulle, 59400 Cambrai<br>Téléphone : 03 27 74 12 88 · E-mail : fahimnait@gmail.com<br>SIREN 802 633 644 · SIRET 802 633 644 00017 · RCS Douai 802 633 644<br>N° TVA intracommunautaire : FR07802633644<br>Code NAF : 56.10C (restauration de type rapide)<br>Directeur de la publication : M. Fahim Nait Slimane, président</p>
+  <p>GOURAYA, SAS au capital de 1 000 €, exploitant le restaurant Le Koup'Faim<br>Siège : 16 rue du Général de Gaulle, 59400 Cambrai<br>Téléphone : 03 27 74 12 88 · E-mail : fahimnait@gmail.com<br>SIREN 802 633 644 · SIRET 802 633 644 00017 · RCS Douai 802 633 644<br>N° TVA intracommunautaire : FR07802633644<br>Code NAF : 56.10C (restauration de type rapide)<br>Directeur de la publication : M. Fahim Nait Slimane, président</p>
   <h3>Hébergement</h3>
   <p>Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, États-Unis · cloudflare.com</p>
   <h3>Conception</h3>
@@ -1553,23 +1553,23 @@ const LEGAL = {
   <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, à partir de ${eur(MIN_DELIVERY)} de commande, avec des frais selon la distance. Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence.</p>
   <h3>6. Droit de rétractation</h3><p>Conformément à l'article L221-28, 4° du Code de la consommation, le droit de rétractation ne s'applique pas aux plats préparés, qui sont des biens susceptibles de se détériorer rapidement. Pour annuler une commande avant sa préparation, appelez le 03 27 74 12 88.</p>
   <h3>7. Réclamations</h3><p>Pour toute réclamation (erreur, produit manquant), contactez le restaurant au 03 27 74 12 88 ou à fahimnait@gmail.com.</p>
-  <h3>8. Médiation de la consommation</h3><p>En cas de litige non résolu, vous pouvez recourir gratuitement au médiateur de la consommation CM2C (Centre de la Médiation de la Consommation de Conciliateurs de Justice), ${T("[adresse postale]")}, www.cm2c.net, après une réclamation écrite adressée au restaurant.</p>
+  <h3>8. Médiation de la consommation</h3><p>Les coordonnées du médiateur de la consommation seront indiquées prochainement. En attendant, pour tout litige, contactez le restaurant au 03 27 74 12 88.</p>
   <h3>9. Allergènes</h3><p>La liste des allergènes de chaque plat est disponible sur la page « Allergènes et origine des viandes » et au comptoir.</p>
   <h3>10. Droit applicable</h3><p>Les présentes conditions sont soumises au droit français.</p>`,
  confid:()=>`<h2>Politique de confidentialité</h2>
   <h3>Responsable du traitement</h3><p>GOURAYA (SAS), Le Koup'Faim, 16 rue du Général de Gaulle, 59400 Cambrai, représentée par M. Fahim Nait Slimane.</p>
   <h3>Données collectées</h3><p>Prénom, téléphone, e-mail et, pour la livraison, adresse. Elles servent uniquement à préparer, livrer et suivre votre commande, et à vous joindre en cas de besoin. Elles ne sont jamais vendues ni utilisées pour de la publicité sans votre accord.</p>
-  <h3>Durée de conservation</h3><p>${T("[ex. 3 ans après la dernière commande]")}, puis suppression.</p>
+  <h3>Durée de conservation</h3><p>3 ans après la dernière commande, puis suppression.</p>
   <h3>Paiement</h3><p>Le paiement en ligne est traité par notre prestataire de paiement. Le restaurant n'a jamais accès à vos numéros de carte.</p>
   <h3>Stockage sur votre appareil</h3><p>Le site garde votre panier et votre dernière commande dans votre navigateur pour pouvoir la recommander. Aucun cookie publicitaire ni de mesure d'audience n'est utilisé.</p>
   <h3>Vos droits</h3><p>Vous pouvez demander l'accès, la rectification ou la suppression de vos données à fahimnait@gmail.com. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).</p>`,
  allergenes:()=>`<h2>Allergènes et origine des viandes</h2>
   <h3>Allergènes</h3>
-  <p>Nos plats peuvent contenir les allergènes suivants. Le détail plat par plat est ${T("[à compléter avec le restaurant]")} et disponible au comptoir. En cas d'allergie, précisez-le dans la note de commande ou appelez-nous.</p>
+  <p>Nos plats peuvent contenir les allergènes suivants. Le détail plat par plat est disponible sur demande au 03 27 74 12 88 et au comptoir. En cas d'allergie, appelez-nous avant de commander et précisez-le dans la note de commande.</p>
   <ul>${ALLERG.map(a=>`<li>${a}</li>`).join("")}</ul>
   <h3>Origine des viandes</h3>
   <table><tr><th>Viande</th><th>Pays d'origine</th></tr>
-  ${[["Viande kebab","Pologne"],["Bœuf : steaks hachés","Pologne"],["Bœuf : brochettes","Belgique"],["Agneau (côtelettes, brochettes)","Belgique"],["Poulet","Royaume-Uni (Angleterre)"],["Merguez","France"],["Fricandelle","Allemagne"],["Kefta, mexicanos, entrecôte","[à compléter]"],["Tenders, nuggets, cordon bleu","[à compléter]"]].map(([v,o])=>`<tr><td>${v}</td><td>${o.startsWith("[")?T(o):o}</td></tr>`).join("")}</table>
+  ${[["Viande kebab","Pologne"],["Bœuf : steaks hachés","Pologne"],["Bœuf : brochettes","Belgique"],["Agneau (côtelettes, brochettes)","Belgique"],["Poulet","Royaume-Uni (Angleterre)"],["Merguez","France"],["Fricandelle","Allemagne"]].map(([v,o])=>`<tr><td>${v}</td><td>${o.startsWith("[")?T(o):o}</td></tr>`).join("")}</table>
   <p style="margin-top:8px">Viande halal.</p>`
 };
 document.addEventListener("click",e=>{
