@@ -1,0 +1,83 @@
+-- Le Koup'Faim : schéma de la base (commandes + réglages)
+create extension if not exists pgcrypto;
+
+create table if not exists public.orders (
+  id            uuid primary key default gen_random_uuid(),
+  num           text unique not null,
+  token         uuid unique not null default gen_random_uuid(),
+  created_at    timestamptz not null default now(),
+  status        text not null default 'recue'
+                check (status in ('attente_paiement','recue','preparation','prete','livraison','terminee','annulee')),
+  mode          text not null check (mode in ('collect','delivery')),
+  when_label    text not null,
+  pre           boolean not null default false,
+  name          text not null,
+  tel           text not null,
+  email         text not null,
+  address       text not null default '',
+  zone          text not null default '',
+  note          text not null default '',
+  pay           text not null check (pay in ('cb','boutique')),
+  paid          boolean not null default false,
+  lines         jsonb not null,
+  subtotal      numeric(8,2) not null,
+  service       numeric(8,2) not null,
+  discount      numeric(8,2) not null default 0,
+  delivery_fee  numeric(8,2) not null default 0,
+  total         numeric(8,2) not null,
+  stripe_session text
+);
+create index if not exists orders_created_idx on public.orders (created_at desc);
+
+create table if not exists public.settings (
+  key   text primary key,
+  value jsonb not null
+);
+insert into public.settings (key, value) values ('delays', '{"collect":20,"delivery":45}')
+on conflict (key) do nothing;
+
+-- Comptes autorisés à l'écran cuisine (ajoutés à la main)
+create table if not exists public.staff (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  label   text not null default 'cuisine'
+);
+alter table public.staff enable row level security;
+create or replace function public.is_staff() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.staff where user_id = auth.uid());
+$$;
+revoke all on function public.is_staff() from public, anon;
+grant execute on function public.is_staff() to authenticated;
+
+alter table public.orders   enable row level security;
+alter table public.settings enable row level security;
+
+-- Commandes : jamais lisibles par le public. Seuls les comptes de la table staff lit et fait avancer.
+-- Les créations passent par le serveur (/api/order) avec la clé service_role.
+drop policy if exists "cuisine lit" on public.orders;
+create policy "cuisine lit" on public.orders for select to authenticated using (public.is_staff());
+drop policy if exists "cuisine modifie" on public.orders;
+create policy "cuisine modifie" on public.orders for update to authenticated using (public.is_staff()) with check (public.is_staff());
+
+-- Réglages (délais) : lisibles par tous, modifiables par la cuisine.
+drop policy if exists "lecture publique" on public.settings;
+create policy "lecture publique" on public.settings for select to anon, authenticated using (true);
+drop policy if exists "cuisine modifie" on public.settings;
+create policy "cuisine modifie" on public.settings for update to authenticated using (public.is_staff()) with check (public.is_staff());
+
+grant select on public.settings to anon, authenticated;
+grant update on public.settings to authenticated;
+grant select, update on public.orders to authenticated;
+grant all on public.orders, public.settings to service_role;
+
+-- La cuisine ne peut changer que le statut (et le paiement encaissé)
+revoke update on public.orders from authenticated;
+grant update (status, paid) on public.orders to authenticated;
+
+-- Temps réel pour l'écran cuisine
+do $$ begin
+  alter publication supabase_realtime add table public.orders;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.settings;
+exception when duplicate_object then null; end $$;

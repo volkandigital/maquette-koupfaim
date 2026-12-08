@@ -345,6 +345,7 @@ label.f{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
 .demo-hint a{color:var(--flame);font-weight:700}
 
 /* ---------- Écran cuisine ---------- */
+.kv-login{max-width:360px;margin:40px auto;display:grid;gap:10px;background:#2a2a2d;padding:22px;border-radius:14px}.kv-login h2{color:#fff;font-size:18px;margin:0 0 4px}
 .kv{display:none;min-height:100vh;background:#1c1c1e;color:var(--cream)}
 body.kitchen .site{display:none}
 body.kitchen .kv{display:block}
@@ -561,7 +562,6 @@ footer .logo .lw{color:#fff}
 <body>
 <div class="site">
 
-<div class="mock-banner">Maquette — démo : les commandes restent dans votre navigateur. <a href="#cuisine" style="font-weight:700">Ouvrir l'écran cuisine →</a></div>
 
 <header class="top ue-top">
   <div class="wrap">
@@ -650,12 +650,19 @@ footer .logo .lw{color:#fff}
     <div class="sp">
       <div class="kv-delay" id="kvDelay"></div>
       <button class="kv-btn" id="kvSound">🔔 Activer le bip</button>
-      <button class="kv-btn" id="kvDemo">+ Commande test</button>
-      <button class="kv-btn" id="kvClear">Vider</button>
+      <button class="kv-btn" id="kvAuto">🖨 Impression auto : non</button>
+      <button class="kv-btn" id="kvOut" hidden>Déconnexion</button>
       <a class="kv-btn" href="#">← Retour au site</a>
     </div>
   </div>
-  <div class="kv-info">À poser sur une tablette au comptoir : chaque commande en ligne apparaît ici avec un bip. En production, elle part aussi par SMS / WhatsApp au restaurant. Dans la maquette, passez une commande sur le site puis revenez ici.</div>
+  <div class="kv-info" id="kvInfo">Connexion…</div>
+  <form class="kv-login" id="kvLogin" hidden>
+    <h2>Connexion de l'écran cuisine</h2>
+    <input class="f-in" id="kvEmail" type="email" autocomplete="username" placeholder="E-mail du compte cuisine" required>
+    <input class="f-in" id="kvPass" type="password" autocomplete="current-password" placeholder="Mot de passe" required>
+    <button class="btn btn-primary full" type="submit">Se connecter</button>
+    <p id="kvErr" class="warn" hidden></p>
+  </form>
   <div class="kv-cols" id="kvCols"></div>
 </div>
 
@@ -885,8 +892,11 @@ document.querySelectorAll("[data-halal]").forEach(el=>el.innerHTML=HALAL_SVG);
 document.querySelectorAll("[data-halal] svg").forEach(s=>{s.style.width="100%";s.style.height="100%";});
 document.querySelectorAll(".proof [data-halal]").forEach(el=>{el.style.width="58px";el.style.height="58px";el.style.display="inline-block";});
 
-let cart = LS.get("kf-cart6",[]);
-const saveCart = ()=>LS.set("kf-cart6",cart);
+/* Connexion à la base (clé publique : lecture des délais et connexion de l'écran cuisine uniquement) */
+const SUPA_URL = "https://phwxqvfvkliuumpacixc.supabase.co";
+const SUPA_KEY = "sb_publishable_HG5UvHPX-LYDH_i1odNYuA_l7_wrjVe";
+let cart = LS.get("kf-cart7",[]);
+const saveCart = ()=>LS.set("kf-cart7",cart);
 
 /* Ticker */
 $("#yr").textContent = new Date().getFullYear();
@@ -1092,7 +1102,7 @@ $("#mAdd").onclick=()=>{
   if(sel.tFries) opts.push("+ "+FRIES_SIDE.find(f=>f.k===sel.tFries).n);
   if(sel.xDrink) opts.push(sel.xDrink==="Eau"?"+ Bouteille d'eau":"+ Canette : "+sel.xDrink);
   flyToCart($("#mEmo"), it.e, it.id);
-  addLine({id:it.id,n:name,e:it.e,opts,q,u:unitPrice()});
+  addLine({id:it.id,n:name,e:it.e,opts,q,u:unitPrice(),sel:JSON.parse(JSON.stringify(sel))});
   closeAll(); toast(`${q} × ${name} ajouté`);
 };
 function addLine(l){
@@ -1104,13 +1114,13 @@ function addLine(l){
 
 /* ---------- Recommander ---------- */
 function renderReorder(){
-  const last=LS.get("kf-last4",null), el=$("#reorder");
+  const last=LS.get("kf-last5",null), el=$("#reorder");
   if(!last||!last.length){el.classList.remove("show");return;}
   el.classList.add("show");
   $("#reorderTxt").textContent=last.map(l=>`${l.q} × ${l.n}`).join(", ");
 }
 $("#reorderBtn").onclick=()=>{
-  const last=LS.get("kf-last4",[]); if(!last.length) return;
+  const last=LS.get("kf-last5",[]); if(!last.length) return;
   last.forEach(l=>addLine({...l}));
   toast("Dernière commande ajoutée au panier");
   if(innerWidth<1100){step="cart";renderCart();openLayer($("#drawer"));}
@@ -1222,26 +1232,29 @@ function grab(){
   order.note=v("#fNote")??order.note;
   const p=document.querySelector("input[name=pay]:checked"); if(p)order.pay=p.value;
 }
-function place(){
+let placing=false;
+async function place(){
   grab();
   const del=order.mode==="delivery";
   if(!order.name.trim()) return toast("Indiquez votre prénom");
   if(!/^(\+33|0)[1-9](\s?\d{2}){4}$/.test(order.tel.trim())) return toast("Numéro de téléphone invalide");
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(order.email.trim())) return toast("Adresse e-mail invalide");
   if(del&&order.street.trim().length<4) return toast("Indiquez votre rue et numéro");
-  const [off,m]=order.slot.split("|").map(Number), z=deliveryInfo();
-  const o={
-    num:"KF-"+Math.floor(1000+Math.random()*9000), created:Date.now(), status:"recue",
-    mode:order.mode, when:slotLabel({off,m}), pre:!isOpen(),
-    name:order.name.trim(), tel:order.tel.trim(), email:order.email.trim(), service:SERVICE_FEE, discount:payDiscount(), note:order.note.trim(), pay:order.pay,
-    address:del?`${order.street.trim()}, ${order.commune}`:"", zone:del&&z?`Zone ${z.z+1} · ~${z.km} km`:"",
-    lines:cart.map(({n,e,opts,q,u})=>({n,e,opts,q,u})), total:total()
-  };
-  /* EN PRODUCTION : envoyer `o` au serveur (Supabase / Worker) + SMS/WhatsApp au restaurant */
-  const orders=LS.get("kf-orders",[]); orders.push(o); LS.set("kf-orders",orders);
-  LS.set("kf-last4",cart.map(({id,n,e,opts,q,u})=>({id,n,e,opts,q,u})));
-  LS.set("kf-active",o.num);
-  cart=[]; saveCart(); step="done"; renderCart();
+  if(cart.some(l=>l.u==null)) return toast("Retirez les produits au prix à confirmer");
+  if(placing) return;
+  const [off,m]=order.slot.split("|").map(Number);
+  const body={mode:order.mode,pay:order.pay,name:order.name,tel:order.tel,email:order.email,commune:order.commune,street:order.street,
+    note:order.note,when:slotLabel({off,m}),pre:!isOpen(),lines:cart.map(({id,sel,q})=>({id,sel,q}))};
+  placing=true; const btn=$("#place"); if(btn){btn.disabled=true;btn.textContent="Envoi en cours…";}
+  try{
+    const r=await fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||"Commande impossible pour le moment");
+    LS.set("kf-last5",cart.map(({id,n,e,opts,q,u,sel})=>({id,n,e,opts,q,u,sel})));
+    if(d.url){ LS.set("kf-pay",d.token); location.href=d.url; return; }   /* paiement Stripe : le panier est vidé au retour */
+    setActive(d.token); cart=[]; saveCart(); step="done"; renderCart();
+  }catch(e){ toast(e.message); placing=false; renderCart(); }
+  placing=false;
 }
 
 /* ---------- Suivi de commande ---------- */
@@ -1249,86 +1262,165 @@ const STEPS = {
   collect:[["recue","Commande reçue","Le restaurant a bien reçu votre commande"],["preparation","En préparation","Ça grille !"],["prete","Prête à récupérer","Au 16 rue du Général de Gaulle"],["terminee","Récupérée","Bon appétit 😋"]],
   delivery:[["recue","Commande reçue","Le restaurant a bien reçu votre commande"],["preparation","En préparation","Ça grille !"],["livraison","En livraison","Votre livreur est en route"],["terminee","Livrée","Bon appétit 😋"]],
 };
-const activeOrder=()=>{const n=LS.get("kf-active",null);return n?LS.get("kf-orders",[]).find(o=>o.num===n):null;};
+let tracked=LS.get("kf-track",null);   /* dernière réponse du serveur pour la commande en cours */
+const activeOrder=()=>LS.get("kf-active-t",null)&&tracked?tracked:null;
+function setActive(t){ LS.set("kf-active-t",t); tracked=null; LS.set("kf-track",null); refreshTrack(); }
+async function refreshTrack(){
+  const t=LS.get("kf-active-t",null); if(!t) return;
+  try{
+    const r=await fetch("/api/track?t="+encodeURIComponent(t)); if(r.status===404||r.status===400){LS.set("kf-active-t",null);tracked=null;return;}
+    if(!r.ok) return; const o=await r.json();
+    tracked={...o,when:o.when_label}; LS.set("kf-track",tracked);
+    updateTrackBtn(); if(step==="done"&&$("#drawer").classList.contains("on")) renderTrack();
+  }catch(e){}
+}
+setInterval(()=>{ const o=activeOrder(); if(LS.get("kf-active-t",null)&&(!o||!["terminee","annulee"].includes(o.status))&&!document.hidden) refreshTrack(); },15000);
+/* Retour de Stripe */
+(function(){
+  const u=new URL(location.href), ok=u.searchParams.get("suivi"), ko=u.searchParams.get("annule");
+  if(ok){ setActive(ok); if(LS.get("kf-pay",null)===ok){cart=[];saveCart();} LS.set("kf-pay",null); step="done"; setTimeout(()=>{renderCart();openLayer($("#drawer"));},50); }
+  else if(ko){ LS.set("kf-pay",null); setTimeout(()=>toast("Paiement annulé : votre panier est conservé"),300); }
+  else refreshTrack();
+  if(ok||ko){ u.searchParams.delete("suivi"); u.searchParams.delete("annule"); history.replaceState(null,"",u.pathname+u.hash); }
+})();
 function renderTrack(){
   const o=activeOrder();
-  if(!o){step="cart";return renderStepCart();}
+  if(!o){ if(LS.get("kf-active-t",null)){ $("#dTitle").textContent="Suivi de commande"; $("#dBody").innerHTML=`<div class="track"><h4>Chargement…</h4></div>`; $("#dFoot").innerHTML=""; return; } step="cart"; return renderStepCart(); }
+  if(o.status==="attente_paiement"||o.status==="annulee"){
+    $("#dTitle").textContent="Suivi de commande";
+    $("#dBody").innerHTML=`<div class="track"><h4>${o.status==="annulee"?"Commande annulée":"Paiement en cours de confirmation…"}</h4><div class="num">${o.num}</div><p class="mini-note" style="text-align:center">${o.status==="annulee"?"Le paiement n'a pas abouti : aucune somme n'a été prélevée.":"Cela prend quelques secondes. Cette page se met à jour toute seule."}</p></div>`;
+    $("#dFoot").innerHTML=`<button class="btn btn-primary full" id="again">Retour à la carte</button>`;
+    $("#again").onclick=()=>{ if(o.status==="annulee"){LS.set("kf-active-t",null);tracked=null;} step="cart"; closeAll(); renderCart(); };
+    if(o.status==="attente_paiement") setTimeout(refreshTrack,3000);
+    return;
+  }
   const st=STEPS[o.mode], idx=st.findIndex(s=>s[0]===o.status);
   $("#dTitle").textContent="Suivi de commande";
   $("#dBody").innerHTML=`<div class="track">
     <h4>${o.status==="terminee"?"Merci et bon appétit !":o.pre?"Précommande enregistrée":"Commande envoyée 🎉"}</h4>
     <div class="when">${o.mode==="delivery"?"Livraison prévue":"Retrait prévu"} : <b>${esc(o.when)}</b></div>
     <div class="num">${o.num}</div>
-    ${o.email?`<p class="mini-note" style="text-align:center;margin:-4px 0 10px">📧 Confirmation envoyée à ${esc(o.email)}</p>`:""}
+    <p class="mini-note" style="text-align:center;margin:-4px 0 10px">${o.pay==="cb"?"✅ Payé en ligne":`💶 À régler ${o.mode==="delivery"?"à la livraison":"au retrait"} : ${eur(o.total)}`}</p>
     <ul class="tsteps">${st.map((s,i)=>`<li class="${i<idx||o.status==="terminee"?"done":i===idx?"cur":""}"><i>${i<idx||o.status==="terminee"?"✓":i+1}</i>${s[1]}<small>${s[2]}</small></li>`).join("")}</ul>
     <div class="recap">${o.lines.map(l=>`<div><span>${l.q} × ${esc(l.n)}</span><span>${eur(lineTotal(l))}</span></div>`).join("")}
-      ${o.service?`<div><span>Frais de service</span><span>${eur(o.service)}</span></div>`:""}
-      ${o.discount?`<div style="color:var(--herb)"><span>Réduction paiement ${o.mode==="delivery"?"à la livraison":"au retrait"}</span><span>−${eur(o.discount)}</span></div>`:""}
-      <div style="font-weight:700;border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Total</span><span>${eur(o.total)}</span></div></div>
-    <p class="demo-hint">Démo : ouvrez <a href="#cuisine">l'écran cuisine</a> pour faire avancer la commande, ce suivi se met à jour tout seul.</p>
+      ${+o.service?`<div><span>Frais de service</span><span>${eur(+o.service)}</span></div>`:""}
+      ${+o.delivery_fee?`<div><span>Livraison</span><span>${eur(+o.delivery_fee)}</span></div>`:""}
+      ${+o.discount?`<div style="color:var(--herb)"><span>Réduction paiement ${o.mode==="delivery"?"à la livraison":"au retrait"}</span><span>−${eur(+o.discount)}</span></div>`:""}
+      <div style="font-weight:700;border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Total</span><span>${eur(+o.total)}</span></div></div>
+    <p class="mini-note" style="text-align:center;margin-top:12px">Une question ? Appelez-nous au <a href="tel:+33327741288">03 27 74 12 88</a></p>
   </div>`;
   $("#dFoot").innerHTML=`<button class="btn btn-primary full" id="again">${o.status==="terminee"?"Nouvelle commande":"Retour à la carte"}</button>`;
-  $("#again").onclick=()=>{ if(o.status==="terminee") LS.set("kf-active",null); step="cart"; closeAll(); renderCart(); };
+  $("#again").onclick=()=>{ if(o.status==="terminee"){LS.set("kf-active-t",null);tracked=null;} step="cart"; closeAll(); renderCart(); };
 }
 function updateTrackBtn(){
   const o=activeOrder(), b=$("#trackBtn");
-  const show=o&&o.status!=="terminee";
+  const show=o&&!["terminee","annulee"].includes(o.status);
   b.classList.toggle("show",!!show); if(show) $("#trackNum").textContent=o.num;
 }
 $("#trackBtn").onclick=()=>{step="done";renderCart();openLayer($("#drawer"));};
 $("#openCart").onclick=$("#floatBtn").onclick=()=>{if(step==="done")step="cart";renderCart();openLayer($("#drawer"));};
 
-/* ---------- Écran cuisine ---------- */
-let sound=false, knownNew=new Set(LS.get("kf-orders",[]).filter(o=>o.status==="recue").map(o=>o.num)), flashNew=new Set();
+/* ---------- Écran cuisine (connecté à la base, temps réel) ---------- */
+let sound=LS.get("kf-k-sound",false), autoPrint=LS.get("kf-k-auto",false), kOrders=[], knownNew=null, flashNew=new Set(), sbc=null, kChan=null;
 function beep(){
   try{const ctx=new (window.AudioContext||window.webkitAudioContext)();[0,.18,.36].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.2,ctx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+t+.15);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.16);});}catch(e){}
 }
 const NEXT = {recue:["preparation","Lancer la préparation"], preparation:[null,""], prete:["terminee","Récupérée ✓"], livraison:["terminee","Livrée ✓"]};
 function nextOf(o){ if(o.status==="preparation") return o.mode==="delivery"?["livraison","Partie en livraison 🛵"]:["prete","Prête ✓"]; return NEXT[o.status]||[null,""]; }
+async function getSb(){
+  if(sbc) return sbc;
+  const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  sbc=createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,storageKey:"kf-kitchen-auth"}});
+  return sbc;
+}
+async function kitchenStart(){
+  const c=await getSb(), {data:{session}}=await c.auth.getSession();
+  $("#kvLogin").hidden=!!session; $("#kvOut").hidden=!session;
+  if(!session){ $("#kvInfo").textContent="Connectez la tablette avec le compte cuisine (une seule fois)."; $("#kvCols").innerHTML=""; return; }
+  $("#kvInfo").textContent="Les commandes en ligne arrivent ici en direct. Activez le bip et laissez cette page ouverte.";
+  await loadKitchen();
+  if(!kChan) kChan=c.channel("cuisine").on("postgres_changes",{event:"*",schema:"public",table:"orders"},()=>loadKitchen())
+    .on("postgres_changes",{event:"*",schema:"public",table:"settings"},()=>loadDelays()).subscribe();
+}
+async function loadKitchen(){
+  const c=await getSb(), since=new Date(Date.now()-36*3600e3).toISOString();
+  const {data,error}=await c.from("orders").select("*").gte("created_at",since).not("status","in","(attente_paiement,annulee,terminee)").order("created_at");
+  if(error){ $("#kvInfo").textContent="⚠️ Accès refusé ou connexion perdue : "+error.message; return; }
+  const first=!knownNew;
+  if(first) knownNew=new Set(data.filter(o=>o.status==="recue").map(o=>o.id));
+  const fresh=first?[]:data.filter(o=>o.status==="recue"&&!knownNew.has(o.id));
+  kOrders=data;
+  if(fresh.length){ fresh.forEach(o=>{knownNew.add(o.id);flashNew.add(o.id);}); if(sound) beep(); if(autoPrint) printOrder(fresh[0]); }
+  renderKitchen();
+}
 function renderDelays(){
   const d=delays(), rush=d.collect>DELAY_DEF.collect||d.delivery>DELAY_DEF.delivery;
   $("#kvDelay").innerHTML=[["collect","🥡 Emporter"],["delivery","🛵 Livraison"]].map(([k,l])=>`<span class="dl ${d[k]>DELAY_DEF[k]?"rush":""}">${l}<button data-dl="${k}" data-v="-5" aria-label="Moins 5 minutes">−</button><b>${d[k]} min</b><button data-dl="${k}" data-v="5" aria-label="Plus 5 minutes">+</button></span>`).join("")+(rush?`<button class="kv-btn rst" data-dl="reset">Fin du rush</button>`:"");
 }
-$("#kvDelay").addEventListener("click",e=>{
+$("#kvDelay").addEventListener("click",async e=>{
   const b=e.target.closest("[data-dl]"); if(!b) return;
   let d=delays();
   if(b.dataset.dl==="reset") d={...DELAY_DEF};
   else d[b.dataset.dl]=Math.min(120,Math.max(10,d[b.dataset.dl]+Number(b.dataset.v)));
   LS.set("kf-delays",d); renderDelays();
+  const c=await getSb(), {error}=await c.from("settings").update({value:d}).eq("key","delays");
+  if(error) toast("Délai non enregistré : "+error.message);
 });
+/* Ticket imprimé par l'appli Star PassPRNT (tablette Android + imprimante TSP143IIIBi en Bluetooth) */
+function printOrder(o){
+  const t=new Date(o.created_at);
+  const html=`<html><body style="font-family:sans-serif;width:560px;font-size:26px"><h1 style="text-align:center;margin:0">Le Koup'Faim</h1>
+<h1 style="text-align:center;margin:6px 0">${o.num}</h1><p style="text-align:center;font-size:30px;margin:4px 0"><b>${o.mode==="delivery"?"LIVRAISON":"À EMPORTER"}</b></p>
+<p>${o.pre?"<b>PRÉCOMMANDE</b> · ":""}Pour : <b>${esc(o.when_label)}</b><br>Reçue à ${fmtMin(t.getHours()*60+t.getMinutes())}<br>${esc(o.name)} · ${esc(o.tel)}${o.address?`<br>${esc(o.address)}`:""}</p><hr>
+${o.lines.map(l=>`<p style="margin:6px 0"><b>${l.q} × ${esc(l.n)}</b>${l.opts.length?`<br><span style="font-size:22px">${esc(l.opts.join(" · "))}</span>`:""}</p>`).join("")}
+${o.note?`<hr><p><b>Note :</b> ${esc(o.note)}</p>`:""}<hr><p style="font-size:30px"><b>Total ${eur(+o.total)}</b><br>${o.pay==="cb"?"PAYÉ EN LIGNE":"À ENCAISSER"}</p></body></html>`;
+  const back=location.origin+location.pathname+"#cuisine";
+  location.href="starpassprnt://v1/print/nopreview?size=3&popup=no&back="+encodeURIComponent(back)+"&html="+encodeURIComponent(html);
+}
 function renderKitchen(){
-  renderDelays();
-  const orders=LS.get("kf-orders",[]);
-  const fresh=orders.filter(o=>o.status==="recue"&&!knownNew.has(o.num));
-  if(fresh.length){ fresh.forEach(o=>{knownNew.add(o.num);flashNew.add(o.num);}); if(sound) beep(); }
+  renderDelays(); $("#kvDelay").hidden=!$("#kvLogin").hidden;
+  $("#kvSound").classList.toggle("on",sound); $("#kvSound").textContent=sound?"🔔 Bip activé":"🔔 Activer le bip";
+  $("#kvAuto").classList.toggle("on",autoPrint); $("#kvAuto").textContent="🖨 Impression auto : "+(autoPrint?"oui":"non");
+  if(!$("#kvLogin").hidden) return;
+  const orders=kOrders;
   const cols=[["🔔 Nouvelles",["recue"]],["🔥 En préparation",["preparation"]],["✅ Prêtes / en livraison",["prete","livraison"]]];
   $("#kvCols").innerHTML=cols.map(([t,sts])=>{
-    const list=orders.filter(o=>sts.includes(o.status)).sort((a,b)=>a.created-b.created);
+    const list=orders.filter(o=>sts.includes(o.status));
     return `<div class="kv-col"><h2>${t}<em>${list.length}</em></h2>${list.length?list.map(o=>{
-      const [nx,lbl]=nextOf(o), d=new Date(o.created);
-      return `<div class="kcard ${flashNew.has(o.num)?"new":""}">
+      const [nx,lbl]=nextOf(o), d=new Date(o.created_at);
+      return `<div class="kcard ${flashNew.has(o.id)?"new":""}">
         <div class="kc-top"><span class="kc-num">${o.num}</span><span class="kc-mode ${o.mode==="delivery"?"del":""}">${o.mode==="delivery"?"🛵 Livraison":"🥡 À emporter"}</span></div>
-        <div class="kc-meta">${o.pre?"<b style='color:var(--mustard)'>PRÉCOMMANDE</b> · ":""}Pour <b>${esc(o.when)}</b> · reçue à ${fmtMin(d.getHours()*60+d.getMinutes())}<br>${esc(o.name)} · ${esc(o.tel)}${o.address?`<br>📍 ${esc(o.address)} · ${esc(o.zone)}`:""}<br>Paiement : ${o.pay==="cb"?"CB en ligne (payé)":`<b style='color:#fff'>à encaisser : ${eur(o.total)}</b>`}</div>
+        <div class="kc-meta">${o.pre?"<b style='color:var(--mustard)'>PRÉCOMMANDE</b> · ":""}Pour <b>${esc(o.when_label)}</b> · reçue à ${fmtMin(d.getHours()*60+d.getMinutes())}<br>${esc(o.name)} · <a href="tel:${esc(o.tel.replace(/\s/g,""))}" style="color:inherit">${esc(o.tel)}</a>${o.address?`<br>📍 ${esc(o.address)} · ${esc(o.zone)}`:""}<br>Paiement : ${o.pay==="cb"?"CB en ligne (payé)":`<b style='color:#fff'>à encaisser : ${eur(+o.total)}</b>`}</div>
         <ul>${o.lines.map(l=>`<li><b>${l.q} × ${esc(l.n)}</b>${l.opts.length?`<small>${esc(l.opts.join(" · "))}</small>`:""}</li>`).join("")}</ul>
         ${o.note?`<div class="kc-note">📝 ${esc(o.note)}</div>`:""}
-        <div class="kc-act">${nx?`<button data-adv="${o.num}" data-to="${nx}">${lbl}</button>`:""}<button class="sec" data-adv="${o.num}" data-to="terminee" title="Clôturer">✕</button></div>
+        <div class="kc-act">${nx?`<button data-adv="${o.id}" data-to="${nx}">${lbl}</button>`:""}<button class="sec" data-print="${o.id}" title="Imprimer le ticket">🖨</button><button class="sec" data-adv="${o.id}" data-to="terminee" title="Clôturer">✕</button></div>
       </div>`;}).join(""):`<div class="kv-empty">Aucune commande</div>`}</div>`;
   }).join("");
 }
-$("#kvCols").addEventListener("click",e=>{
+$("#kvCols").addEventListener("click",async e=>{
+  const pb=e.target.closest("[data-print]"); if(pb){ const o=kOrders.find(x=>x.id===pb.dataset.print); if(o) printOrder(o); return; }
   const b=e.target.closest("[data-adv]"); if(!b) return;
-  const orders=LS.get("kf-orders",[]), o=orders.find(x=>x.num===b.dataset.adv); if(!o) return;
-  o.status=b.dataset.to; flashNew.delete(o.num); LS.set("kf-orders",orders); renderKitchen();
+  const o=kOrders.find(x=>x.id===b.dataset.adv); if(!o) return;
+  b.disabled=true; flashNew.delete(o.id);
+  const c=await getSb(), {error}=await c.from("orders").update({status:b.dataset.to}).eq("id",o.id);
+  if(error){ toast("Erreur : "+error.message); b.disabled=false; return; }
+  loadKitchen();
 });
-$("#kvSound").onclick=()=>{sound=!sound;$("#kvSound").classList.toggle("on",sound);$("#kvSound").textContent=sound?"🔔 Bip activé":"🔔 Activer le bip";if(sound)beep();};
-$("#kvClear").onclick=()=>{LS.set("kf-orders",[]);LS.set("kf-active",null);knownNew.clear();flashNew.clear();renderKitchen();};
-$("#kvDemo").onclick=()=>{
-  const o={num:"KF-"+Math.floor(1000+Math.random()*9000),created:Date.now(),status:"recue",mode:Math.random()<.5?"delivery":"collect",when:"Dès que possible",pre:false,name:"Client test",tel:"06 00 00 00 00",note:"",pay:"boutique",address:"",zone:"",promo:"",
-    lines:[{n:"Libanais kebab + frites",e:"wrap",opts:["Sauce : Samouraï","+ Canette : Coca-Cola"],q:1,u:9},{n:"Assiette mixte",e:"plate",opts:["Sauce : Algérienne, Andalouse"],q:1,u:14.2}],total:23.2};
-  if(o.mode==="delivery"){o.address="12 rue de Noyon, Cambrai";o.zone="Zone 1 · ~1 km";}
-  const orders=LS.get("kf-orders",[]); orders.push(o); LS.set("kf-orders",orders); renderKitchen();
-};
-
+$("#kvSound").onclick=()=>{sound=!sound;LS.set("kf-k-sound",sound);if(sound)beep();renderKitchen();};
+$("#kvAuto").onclick=()=>{autoPrint=!autoPrint;LS.set("kf-k-auto",autoPrint);renderKitchen();};
+$("#kvLogin").addEventListener("submit",async e=>{
+  e.preventDefault(); $("#kvErr").hidden=true;
+  const c=await getSb(), {error}=await c.auth.signInWithPassword({email:$("#kvEmail").value.trim(),password:$("#kvPass").value});
+  if(error){ $("#kvErr").textContent="Connexion impossible : vérifiez l'e-mail et le mot de passe."; $("#kvErr").hidden=false; return; }
+  $("#kvPass").value=""; kitchenStart();
+});
+$("#kvOut").onclick=async()=>{ const c=await getSb(); await c.auth.signOut(); if(kChan){c.removeChannel(kChan);kChan=null;} kOrders=[]; knownNew=null; kitchenStart(); };
+/* Délais affichés aux clients : lus dans la base */
+async function loadDelays(){
+  try{ const r=await fetch(`${SUPA_URL}/rest/v1/settings?key=eq.delays&select=value`,{headers:{apikey:SUPA_KEY}}); const d=await r.json();
+    if(d[0]&&d[0].value){ LS.set("kf-delays",d[0].value); if(document.body.classList.contains("kitchen")) renderDelays(); else {syncMode(); renderCart();} } }catch(e){}
+}
+loadDelays(); setInterval(loadDelays,120000);
 
 /* ---------- Animations ---------- */
 const REDUCE=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1583,16 +1675,14 @@ $("#legalX").onclick=closeAll;
 function route(){
   const k=location.hash==="#cuisine";
   document.body.classList.toggle("kitchen",k);
-  if(k){closeAll();renderKitchen();scrollTo(0,0);}
+  if(k){closeAll();renderKitchen();kitchenStart().catch(e=>{$("#kvInfo").textContent="⚠️ "+e.message;});scrollTo(0,0);}
   else renderCart();
 }
 addEventListener("hashchange",route);
-addEventListener("storage",e=>{ if(e.key==="kf-orders"||e.key==="kf-active") tick(); if(e.key==="kf-delays") renderCart(); });
-function tick(){
-  if(document.body.classList.contains("kitchen")) renderKitchen();
-  else { updateTrackBtn(); if(step==="done"&&$("#drawer").classList.contains("on")) renderTrack(); }
-}
-setInterval(tick,2000);
+addEventListener("storage",e=>{ if(e.key==="kf-delays") renderCart(); });
+/* Filet de sécurité si le temps réel décroche : rechargement toutes les 30 s */
+setInterval(()=>{ if(document.body.classList.contains("kitchen")&&$("#kvLogin").hidden&&sbc) loadKitchen(); },30000);
+updateTrackBtn();
 route();
 </script>
 </body>

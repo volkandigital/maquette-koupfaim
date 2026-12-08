@@ -1,33 +1,36 @@
-# Le Koup’Faim — maquette du site
+# Le Koup’Faim — site de commande en ligne
 
-Maquette du site internet du kebab **Le Koup’Faim**, 16 rue du Général de Gaulle, 59400 Cambrai : carte en ligne et commande à emporter ou en livraison dans le Cambrésis.
+Site du kebab **Le Koup’Faim**, 16 rue du Général de Gaulle, 59400 Cambrai : carte, commande à emporter ou en livraison (Cambrésis, 15 km), paiement en ligne (Stripe) ou au retrait / à la livraison, écran cuisine en temps réel avec impression des tickets.
 
-Réalisée par **NK Digital** — nkdigital.fr
+Réalisé par **NK Digital**.
 
-## Contenu
+## Organisation
 
-- `index.html` : le site complet (HTML, CSS et JavaScript, sans installation)
-- `img/` : photos des plats et photo de couverture (WebP)
+| Dossier | Rôle |
+|---|---|
+| `public/` | Le site (une page `index.html` + photos `img/`) servi par Cloudflare Pages |
+| `functions/api/` | Fonctions serveur Cloudflare : `order` (création + Stripe), `track` (suivi client), `stripe-webhook` (paiement confirmé), `health` |
+| `lib/` | Code serveur partagé : recalcul des prix (`order.js`), carte générée (`menu.js`) |
+| `supabase/schema.sql` | Base de données (commandes, réglages, comptes cuisine) |
+| `scripts/build-menu.mjs` | Regénère `lib/menu.js` depuis la carte de `index.html` |
 
-## Fonctionnalités
+## Changer un prix
 
-- Présentation façon Uber Eats : bannière, onglets de catégories, fiches produit avec options
-- Vraie carte du restaurant avec les prix des flyers (les prix manquants sont affichés « Prix à confirmer »)
-- Sauces, suppléments fromage (1,50 €) et viande (prix par viande), tacos à composer, boisson en plus
-- Assiettes : 1 sauce pour les frites incluse, sauce en plus 0,70 €
-- Commande à emporter ou en livraison (4 zones, 15 km maximum), précommande quand c’est fermé
-- Paiement par carte en ligne ou au retrait / à la livraison (espèces ou TPE)
-- Frais de service de 1 € par commande en ligne, réduction de 1 € pour un paiement au retrait ou à la livraison
-- E-mail de confirmation demandé à la commande, suivi de commande, bouton « Recommander »
-- Écran cuisine (`#cuisine`) : colonnes par statut, bip, délais réglables pendant les rushs
-- Pages légales : mentions légales, CGV, confidentialité, allergènes et origine des viandes
+1. Modifier la carte dans `public/index.html` (constantes `MENU`, `SUP`, `MEAT_SUP`…).
+2. Lancer `node scripts/build-menu.mjs` (le serveur recalcule tous les prix à partir de `lib/menu.js`).
+3. Pousser sur `main` : Cloudflare redéploie tout seul.
 
-## Maquette
+## Variables d’environnement (Cloudflare Pages → Settings → Variables and secrets)
 
-Les commandes restent dans le navigateur : rien n’est envoyé au restaurant. La version finale enverra les commandes à une base de données (Supabase), le paiement en ligne passera par Stripe et les tickets seront imprimés en cuisine sur l’imprimante Star TSP100.
+| Nom | Valeur |
+|---|---|
+| `SUPABASE_URL` | `https://phwxqvfvkliuumpacixc.supabase.co` |
+| `SUPABASE_SECRET_KEY` | clé secrète Supabase (`sb_secret_…`) — **chiffrée** |
+| `STRIPE_SECRET_KEY` | clé secrète Stripe (`sk_test_…` puis `sk_live_…`) — **chiffrée** |
+| `STRIPE_WEBHOOK_SECRET` | secret du webhook Stripe (`whsec_…`) — **chiffré** |
 
-## À compléter avant la mise en ligne
+Webhook Stripe : `https://lekoupfaim.fr/api/stripe-webhook`, événements `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`.
 
-- Prix manquants (tacos, Tex Mex, frites, glaces, etc.) et frais de livraison réels
-- Capital social, allergènes plat par plat, origine des viandes manquantes
-- Adhésion au médiateur de la consommation (CM2C)
+## Écran cuisine
+
+`https://lekoupfaim.fr/#cuisine` sur la tablette du comptoir, connexion avec le compte cuisine (créé dans Supabase → Authentication, puis ajouté à la table `staff`). Les tickets s’impriment via l’appli Star PassPRNT (Android) sur la TSP143IIIBi.
