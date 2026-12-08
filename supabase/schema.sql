@@ -81,3 +81,16 @@ exception when duplicate_object then null; end $$;
 do $$ begin
   alter publication supabase_realtime add table public.settings;
 exception when duplicate_object then null; end $$;
+
+-- Le compte cuisine@lekoupfaim.fr est autorisé sur l'écran cuisine dès sa création
+create or replace function public.add_kitchen_staff() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.email = 'cuisine@lekoupfaim.fr' then
+    insert into public.staff (user_id, label) values (new.id, 'cuisine') on conflict do nothing;
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_kitchen_user on auth.users;
+create trigger on_kitchen_user after insert on auth.users for each row execute function public.add_kitchen_staff();
+revoke all on function public.add_kitchen_staff() from public, anon, authenticated;
