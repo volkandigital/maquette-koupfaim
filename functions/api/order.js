@@ -1,10 +1,11 @@
 // POST /api/order : enregistre la commande (prix recalculés ici) et, si paiement en ligne, crée la session Stripe Checkout
 import { computeOrder } from "../../lib/order.js";
 import { json, sb, stripe } from "../../lib/server.js";
+import { sendConfirmation } from "../../lib/mail.js";
 
 const cents = n => Math.round(n * 100);
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   let o;
   try {
     const body = await request.json();
@@ -24,7 +25,7 @@ export async function onRequestPost({ request, env }) {
     }
     if (!row) throw new Error("Numéro de commande indisponible, réessayez");
 
-    if (o.pay !== "cb") return json({ num: row.num, token: row.token });
+    if (o.pay !== "cb") { waitUntil(sendConfirmation(env, row)); return json({ num: row.num, token: row.token }); }
 
     const origin = new URL(request.url).origin;
     const items = o.lines.map(l => ({

@@ -1,7 +1,8 @@
 // POST /api/stripe-webhook : Stripe confirme le paiement → la commande part en cuisine
 import { json, sb, verifyStripe } from "../../lib/server.js";
+import { sendConfirmation } from "../../lib/mail.js";
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   const payload = await request.text();
   if (!(await verifyStripe(payload, request.headers.get("stripe-signature"), env.STRIPE_WEBHOOK_SECRET)))
     return json({ error: "Signature invalide" }, 400);
@@ -9,8 +10,10 @@ export async function onRequestPost({ request, env }) {
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return json({ ok: true, ignored: true });
   try {
     if (ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded") {
-      if (s.payment_status === "paid")
-        await sb(env, `orders?id=eq.${id}&status=eq.attente_paiement`, { method: "PATCH", body: JSON.stringify({ paid: true, status: "recue" }) });
+      if (s.payment_status === "paid") {
+        const rows = await sb(env, `orders?id=eq.${id}&status=eq.attente_paiement`, { method: "PATCH", body: JSON.stringify({ paid: true, status: "recue" }) });
+        if (rows && rows[0]) waitUntil(sendConfirmation(env, rows[0]));   // un seul envoi, même si Stripe renvoie l'événement
+      }
     } else if (ev.type === "checkout.session.expired" || ev.type === "checkout.session.async_payment_failed") {
       await sb(env, `orders?id=eq.${id}&status=eq.attente_paiement`, { method: "PATCH", body: JSON.stringify({ status: "annulee" }) });
     }

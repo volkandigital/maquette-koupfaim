@@ -1304,6 +1304,7 @@ function renderTrack(){
     <div class="when">${o.mode==="delivery"?"Livraison prévue":"Retrait prévu"} : <b>${esc(o.when)}</b></div>
     <div class="num">${o.num}</div>
     <p class="mini-note" style="text-align:center;margin:-4px 0 10px">${o.pay==="cb"?"✅ Payé en ligne":`💶 À régler ${o.mode==="delivery"?"à la livraison":"au retrait"} : ${eur(o.total)}`}</p>
+    ${o.email?`<p class="mini-note" style="text-align:center;margin:-6px 0 10px">📧 Récapitulatif envoyé à ${esc(o.email)}</p>`:""}
     <ul class="tsteps">${st.map((s,i)=>`<li class="${i<idx||o.status==="terminee"?"done":i===idx?"cur":""}"><i>${i<idx||o.status==="terminee"?"✓":i+1}</i>${s[1]}<small>${s[2]}</small></li>`).join("")}</ul>
     <div class="recap">${o.lines.map(l=>`<div><span>${l.q} × ${esc(l.n)}</span><span>${eur(lineTotal(l))}</span></div>`).join("")}
       ${+o.service?`<div><span>Frais de service</span><span>${eur(+o.service)}</span></div>`:""}
@@ -1655,7 +1656,7 @@ const LEGAL = {
   <h3>Responsable du traitement</h3><p>GOURAYA (SAS), Le Koup'Faim, 16 rue du Général de Gaulle, 59400 Cambrai, représentée par M. Fahim Nait Slimane.</p>
   <h3>Données collectées</h3><p>Prénom, téléphone, e-mail et, pour la livraison, adresse. Elles servent uniquement à préparer, livrer et suivre votre commande, et à vous joindre en cas de besoin. Elles ne sont jamais vendues ni utilisées pour de la publicité sans votre accord.</p>
   <h3>Durée de conservation</h3><p>3 ans après la dernière commande, puis suppression.</p>
-  <h3>Prestataires</h3><p>Hébergement du site : Cloudflare. Base de données des commandes : Supabase (serveurs situés dans l'Union européenne). Paiement en ligne : Stripe Payments Europe (Irlande). Ces prestataires traitent vos données uniquement pour notre compte.</p>
+  <h3>Prestataires</h3><p>Hébergement du site : Cloudflare. Base de données des commandes : Supabase (serveurs situés dans l'Union européenne). Paiement en ligne : Stripe Payments Europe (Irlande). E-mails de confirmation : Resend. Ces prestataires traitent vos données uniquement pour notre compte.</p>
   <h3>Paiement</h3><p>Le paiement en ligne est traité par Stripe. Le restaurant n'a jamais accès à vos numéros de carte.</p>
   <h3>Stockage sur votre appareil</h3><p>Le site garde votre panier et votre dernière commande dans votre navigateur pour pouvoir la recommander. Aucun cookie publicitaire ni de mesure d'audience n'est utilisé.</p>
   <h3>Vos droits</h3><p>Vous pouvez demander l'accès, la rectification ou la suppression de vos données à fahimnait@gmail.com. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).</p>`,
@@ -1677,6 +1678,8 @@ $("#legalX").onclick=closeAll;
 
 /* ---------- Navigation site / cuisine ---------- */
 function route(){
+  const lg=location.hash.slice(1);
+  if(LEGAL[lg]){ history.replaceState(null,"",location.pathname+location.search); setTimeout(()=>{$("#legalBody").innerHTML=LEGAL[lg]();openLayer($("#legal"));},100); }
   const k=location.hash==="#cuisine";
   document.body.classList.toggle("kitchen",k);
   if(k){closeAll();renderKitchen();kitchenStart().catch(e=>{$("#kvInfo").textContent="⚠️ "+e.message;});scrollTo(0,0);}
