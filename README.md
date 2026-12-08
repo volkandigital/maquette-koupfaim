@@ -28,8 +28,9 @@ Réalisé par **NK Digital**.
 | `SUPABASE_SECRET_KEY` | clé secrète Supabase (`sb_secret_…`) — **chiffrée** |
 | `STRIPE_SECRET_KEY` | clé secrète Stripe (`sk_test_…` puis `sk_live_…`) — **chiffrée** |
 | `STRIPE_WEBHOOK_SECRET` | secret du webhook Stripe (`whsec_…`) — **chiffré** |
+| `RESEND_API_KEY` | clé Resend (`re_…`, envoi limité à lekoupfaim.fr) pour l'e-mail de confirmation — **chiffrée** |
 
-Webhook Stripe : `https://lekoupfaim.fr/api/stripe-webhook`, événements `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`.
+Webhook Stripe : `https://lekoupfaim.pages.dev/api/stripe-webhook`, événements `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`.
 
 ## Écran cuisine
 
