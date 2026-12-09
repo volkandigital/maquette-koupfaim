@@ -603,7 +603,7 @@ footer .logo .lw{color:#fff}
 <div class="wrap menu-layout">
   <div>
     <div id="menu"></div>
-    <p class="menu-note">Frites incluses avec les sandwichs, libanais, paninis, burgers, pains pizza et assiettes. 1 sauce incluse · supplément sauce 0,70 € · supplément fromage (maroilles, chèvre ou cheddar) 2,00 € · supplément viande de 0,75 € à 4,50 €. Photos non contractuelles.</p>
+    <p class="menu-note">Frites incluses avec les sandwichs, libanais, paninis, burgers, pains pizza et assiettes. sauce au choix · supplément sauce 0,70 € · supplément fromage (maroilles, chèvre ou cheddar) 2,00 € · supplément viande de 0,75 € à 4,50 €. Photos non contractuelles.</p>
   </div>
   <aside class="side-cart" id="sideCart"></aside>
 </div>
@@ -733,7 +733,10 @@ const art = (k,cls="") => `<svg class="ill ${cls}" viewBox="0 0 64 64" aria-hidd
    Les prix sont en euros TTC.
    ========================================================= */
 const SAUCES = ["Ketchup","Mayonnaise","Andalouse","Algérienne","Américaine","Burger","Cocktail","Hannibal","Pitta","Poivre","Samouraï"];
-const SANS = ["Sans salade","Sans tomate","Sans oignon"];
+const CRUDITES = ["Salade","Tomates","Oignons"], NO_CRUD = "Pas de crudités";
+const MAX_CHEESE = 10, MAX_DRINKS = 20;
+const sum = o => Object.values(o||{}).reduce((a,b)=>a+b,0);
+const hasCrud = it => !!it.s && !it.tacos && !it.kidMenu && !it.id.startsWith("vs-");   /* plats avec crudités au choix */
 const CHEESES = ["Maroilles","Chèvre","Cheddar"];
 /* Supplément viande : prix de la caisse du restaurant (null = prix à confirmer) */
 const MEAT_SUP = {"Kebab":2.50,"Poulet":2.50,"Nuggets":0.75,"Kefta":2.50,"Steak haché":2.00,"Merguez":2.50,"Tenders":2.00,"Mexicanos":3.00,"Fricandelle":2.50,"Chicken pané":3.00,"Cordon bleu":3.50,"Brochette de bœuf":4.50,"Brochette d'agneau":4.50};
@@ -764,17 +767,17 @@ const SERVICE_FEE = 1.00;   /* frais de service : toute commande passée sur le 
 const PAY_DISCOUNT = 1.00;  /* réduction : paiement au comptoir / à la livraison (espèces ou TPE) */
 const payDiscount = () => cart.length && order.pay==="boutique" ? Math.min(PAY_DISCOUNT, subtotal()) : 0;
 /* Délais moyens : réglables depuis l'écran cuisine pendant les rushs */
-const DELAY_DEF = {collect:20, delivery:45};
+const DELAY_DEF = {collect:20, delivery:40};
 const delays = () => ({...DELAY_DEF, ...LS.get("kf-delays",{})});
 const delayOf = mode => delays()[mode==="delivery"?"delivery":"collect"];
-const delayText = mode => mode==="delivery" ? `${delayOf("delivery")-5}–${delayOf("delivery")} min` : `~${delayOf("collect")} min`;
+const delayText = mode => `~${delayOf(mode)} min`;
 
-/* Champs : s = 1 sauce incluse · fr = frites incluses · x = canette en plus · sup = suppléments fromage/viande
+/* Champs : s = sauce au choix · fr = frites incluses · x = canette en plus · sup = suppléments fromage/viande
    ch = choix obligatoire {t, o} · kid = boisson du menu enfant */
-const SW = (id,n,p,v,o={}) => ({id,n,p,e:"pita",d:`Pain, ${v}, crudités, 1 sauce au choix + frites`,s:1,fr:true,x:true,sup:true,...o});
+const SW = (id,n,p,v,o={}) => ({id,n,p,e:"pita",d:`Pain, ${v}, crudités, sauce au choix + frites`,s:1,fr:true,x:true,sup:true,...o});
 const LB = (id,n,v,o={}) => ({id,n,p:7.00,e:"wrap",d:`Pain libanais roulé, ${v}, crudités, sauce + frites`,s:1,fr:true,x:true,sup:true,...o});
 const PN = (id,n,p,v,o={}) => ({id,n,p,e:"panini",d:`Panini grillé, ${v} + frites`,s:1,fr:true,x:true,sup:true,...o});
-const AS = (id,n,p,e,v,o={}) => ({id,n,p,e,d:`${v}, salade, frites + 1 sauce au choix`,s:1,fr:true,x:true,plate:true,...o});
+const AS = (id,n,p,e,v,o={}) => ({id,n,p,e,d:`${v}, salade, frites + sauce au choix`,s:1,fr:true,x:true,plate:true,...o});
 const MENU = [
  {cat:"Sandwichs", items:[
   SW("sw-kebab","Kebab + frites",6.50,"viande kebab",{pop:true}),
@@ -852,7 +855,7 @@ const MENU = [
   {id:"fr-grande",n:"Grande frites",p:4.50,e:"fries",d:"Frites fraîches",x:true},
  ]},
  {cat:"Menu enfant", items:[
-  {id:"me-enfant",n:"Menu enfant",p:6.50,e:"kid",d:"Au choix : viande kebab, hamburger, steak, fricandelle, 4 nuggets ou 3 tenders + frites + 1 sauce au choix + Capri-Sun, avec surprise",ch:{t:"Au choix",o:KID_CHOICES},s:1,fr:true,kidMenu:true},
+  {id:"me-enfant",n:"Menu enfant",p:6.50,e:"kid",d:"Au choix : viande kebab, hamburger, steak, fricandelle, 4 nuggets ou 3 tenders + frites + sauce au choix + Capri-Sun, avec surprise",ch:{t:"Au choix",o:KID_CHOICES},s:1,fr:true,kidMenu:true},
  ]},
  {cat:"Desserts", items:[
   {id:"de-tiramisu",n:"Tiramisu",p:3.50,e:"cake",d:"Tiramisu individuel"},
@@ -893,8 +896,8 @@ document.querySelectorAll(".proof [data-halal]").forEach(el=>{el.style.width="58
 /* Connexion à la base (clé publique : lecture des délais et connexion de l'écran cuisine uniquement) */
 const SUPA_URL = "https://phwxqvfvkliuumpacixc.supabase.co";
 const SUPA_KEY = "sb_publishable_HG5UvHPX-LYDH_i1odNYuA_l7_wrjVe";
-let cart = LS.get("kf-cart7",[]);
-const saveCart = ()=>LS.set("kf-cart7",cart);
+let cart = LS.get("kf-cart8",[]);
+const saveCart = ()=>LS.set("kf-cart8",cart);
 
 /* Ticker */
 $("#yr").textContent = new Date().getFullYear();
@@ -1000,7 +1003,7 @@ let cur=null, sel, q=1;
 document.querySelectorAll(".item").forEach(b=>b.onclick=()=>openItem(byId(b.dataset.id)));
 function openItem(it){
   cur=it; q=1;
-  sel={choice:"",kidDrink:"",sauce:"",xs:{},size:"M",meats:[],sans:[],supOpen:{fromage:false,viande:false},cheeses:[],xm:{},xDrink:"",tFries:""};
+  sel={choice:"",kidDrink:"",sauce:"",xs:{},size:"M",meats:[],crud:[],supOpen:{fromage:false,viande:false},cheese:{},xm:{},drinks:{},tFries:""};
   $("#mEmo").innerHTML=pic(it.id,it.e); $("#mEmo").classList.toggle("has-ph",!!PHOTO[it.id]); $("#mPrice").textContent=eur(it.p);
   $("#mName").textContent=it.n; $("#mDesc").textContent=it.d;
   renderModal(); openLayer($("#modal")); $("#modal").scrollTop=0;
@@ -1010,7 +1013,6 @@ function renderModal(){
   const it=cur;
   const row=(type,label,on,k,v,xp="",sub="")=>`<button class="chip ue-row${on?" on":""}" data-k="${k}" data-v="${esc(v)}"><span class="lab">${label}${sub?`<small>${sub}</small>`:""}</span>${xp?`<span class="xp">${xp}</span>`:""}<span class="ctl ${type}"></span></button>`;
   const grp=(title,hint,req,done,rows)=>`<div class="og"><div class="og-h"><div><b>${title}</b><small>${hint}</small></div><span class="og-req ${req?(done?"ok":"need"):""}">${req?(done?"✓ Choisi":"Obligatoire"):"Facultatif"}</span></div>${rows}</div>`;
-  const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
   const step=(label,n,k,v,xp)=>`<div class="ue-row stp-row${n?" on":""}"><span class="lab">${label}</span>${xp?`<span class="xp">${xp}</span>`:""}<span class="stp"><button class="stpb" data-k="${k}" data-v="${esc(v)}" data-d="-1" ${n?"":"disabled"} aria-label="Retirer">−</button><b>${n}</b><button class="stpb" data-k="${k}" data-v="${esc(v)}" data-d="1" aria-label="Ajouter">+</button></span></div>`;
   let h="";
   if(it.unit) h+=grp("Combien en voulez-vous ?",`${eur(it.p)} l'unité`,true,true,`<div class="ue-row stp-row on qty-big"><span class="lab">${q} × ${esc(it.n)}</span><span class="xp">${eur(it.p*q)}</span><span class="stp"><button class="stpb" data-k="qty" data-d="-1" ${q>1?"":"disabled"} aria-label="Moins">−</button><b>${q}</b><button class="stpb" data-k="qty" data-d="1" aria-label="Plus">+</button></span></div>`);
@@ -1023,18 +1025,18 @@ function renderModal(){
     h+=grp("Frites à côté","Choisissez-en 1",false,false,FRIES_SIDE.map(f=>row("radio",f.n,sel.tFries===f.k,"tfries",f.k,"+"+eur(f.p))).join(""));
   }
   if(it.s){
-    h+=grp("Sauce","1 sauce incluse",true,!!sel.sauce,["Sans sauce",...SAUCES].map(x=>row("radio",x,sel.sauce===x,"sauce",x)).join(""));
-    if(!it.tacos && !it.kidMenu && !it.id.startsWith("vs-")) h+=grp("Retirer un ingrédient","",false,false,SANS.map(x=>row("check",x,sel.sans.includes(x),"sans",x)).join(""));
+    h+=grp("Sauce au choix","Choisissez-en 1",true,!!sel.sauce,["Sans sauce",...SAUCES].map(x=>row("radio",x,sel.sauce===x,"sauce",x)).join(""));
+    if(hasCrud(it)) h+=grp("Crudités","Plusieurs choix possibles",true,sel.crud.length>0,[...CRUDITES,NO_CRUD].map(x=>row("check",x,sel.crud.includes(x),"crud",x)).join(""));
   }
   if(it.s||it.fr||/^(fr|tm)-/.test(it.id)) h+=grp("Supplément sauce",`${supLabel(SUP.sauce)} par sauce · ${MAX_SAUCES} maximum (${sum(sel.xs)}/${MAX_SAUCES})`,false,false,SAUCES.map(x=>step(x,sel.xs[x]||0,"xs",x,supLabel(SUP.sauce))).join(""));
   if(it.sup){
     let rows=row("check","🧀 Supplément fromage",sel.supOpen.fromage,"supopen","fromage",supLabel(SUP.fromage));
-    if(sel.supOpen.fromage) rows+=`<div class="ue-sub">${CHEESES.map(c=>row("check",c,sel.cheeses.includes(c),"cheese",c,supLabel(SUP.fromage))).join("")}</div>`;
+    if(sel.supOpen.fromage) rows+=`<div class="ue-sub">${CHEESES.map(c=>step(c,sel.cheese[c]||0,"cheese",c,supLabel(SUP.fromage))).join("")}</div>`;
     rows+=row("check","🥩 Supplément viande",sel.supOpen.viande,"supopen","viande","au choix");
     if(sel.supOpen.viande) rows+=`<div class="ue-sub">${ALL_MEATS.map(m=>step(m,sel.xm[m]||0,"xm",m,supLabel(MEAT_SUP[m]))).join("")}</div>`;
     h+=grp("Suppléments","Fromage ou viande en plus",false,false,rows);
   }
-  if(it.x) h+=grp("Ajouter une boisson","Choisissez-en 1",false,false,DRINKS.map(d=>row("radio",d,sel.xDrink===d,"xdrink",d,supLabel(SUP.canette),"Canette 33 cl")).join("")+row("radio","Eau",sel.xDrink==="Eau","xdrink","Eau",supLabel(SUP.eau),"Bouteille"));
+  if(it.x) h+=grp("Ajouter des boissons",`Autant que vous voulez (${sum(sel.drinks)})`,false,false,DRINKS.map(d=>step(d+" <small>· canette 33 cl</small>",sel.drinks[d]||0,"drinks",d,supLabel(SUP.canette))).join("")+step("Eau <small>· bouteille</small>",sel.drinks.Eau||0,"drinks","Eau",supLabel(SUP.eau)));
   if(!h) h=`<p style="color:var(--muted);font-size:14px;padding:14px 0">Aucune option pour ce produit.</p>`;
   const y=$("#modal").scrollTop;
   $("#mBody").innerHTML=h;
@@ -1046,10 +1048,10 @@ $("#mBody").addEventListener("click",e=>{
   const b=e.target.closest(".stpb");
   if(b && b.dataset.k==="qty"){ q=Math.max(1,Math.min(99,q+(+b.dataset.d))); return renderModal(); }
   if(b){
-    const o=b.dataset.k==="xs"?sel.xs:sel.xm, v=b.dataset.v, d=+b.dataset.d, n=(o[v]||0)+d;
+    const k=b.dataset.k, o={xs:sel.xs,xm:sel.xm,cheese:sel.cheese,drinks:sel.drinks}[k], v=b.dataset.v, d=+b.dataset.d, n=(o[v]||0)+d;
     const tot=Object.values(o).reduce((a,x)=>a+x,0);
-    if(d>0 && b.dataset.k==="xs" && tot>=MAX_SAUCES) return toast(`${MAX_SAUCES} sauces maximum`);
-    if(d>0 && b.dataset.k==="xm" && tot>=MAX_XMEAT) return toast(`${MAX_XMEAT} suppléments viande maximum`);
+    const lim={xs:[MAX_SAUCES,"sauces"],xm:[MAX_XMEAT,"suppléments viande"],cheese:[MAX_CHEESE,"suppléments fromage"],drinks:[MAX_DRINKS,"boissons"]}[k];
+    if(d>0 && tot>=lim[0]) return toast(`${lim[0]} ${lim[1]} maximum`);
     if(n<=0) delete o[v]; else o[v]=n;
     return renderModal();
   }
@@ -1062,10 +1064,8 @@ $("#mBody").addEventListener("click",e=>{
     case "tfries": sel.tFries=sel.tFries===v?"":v; break;
     case "size": sel.size=v; sel.meats=sel.meats.slice(0,TACOS_SIZES.find(x=>x.k===v).v); break;
     case "meat": {const a=sel.meats, max=TACOS_SIZES.find(x=>x.k===sel.size).v; if(a.includes(v)) toggle(a,v); else if(a.length>=max){ if(max===1){a.length=0;a.push(v);} else return toast(`${max} viandes maximum pour cette taille`);} else a.push(v); break;}
-    case "sans": toggle(sel.sans,v); break;
-    case "supopen": sel.supOpen[v]=!sel.supOpen[v]; if(!sel.supOpen[v]){ if(v==="fromage") sel.cheeses=[]; else sel.xm={}; } break;
-    case "cheese": toggle(sel.cheeses,v); break;
-    case "xdrink": sel.xDrink=sel.xDrink===v?"":v; break;
+    case "crud": if(v===NO_CRUD) sel.crud=sel.crud.includes(NO_CRUD)?[]:[NO_CRUD]; else { sel.crud=sel.crud.filter(x=>x!==NO_CRUD); toggle(sel.crud,v); } break;
+    case "supopen": sel.supOpen[v]=!sel.supOpen[v]; if(!sel.supOpen[v]){ if(v==="fromage") sel.cheese={}; else sel.xm={}; } break;
   }
   renderModal();
 });
@@ -1073,9 +1073,9 @@ function unitPrice(){
   let p = cur.tacos ? TACOS_SIZES.find(x=>x.k===sel.size).p : cur.p;
   if(p==null) return null;
   p += Object.values(sel.xs).reduce((a,n)=>a+n,0)*SUP.sauce;
-  p += sel.cheeses.length*SUP.fromage + Object.entries(sel.xm).reduce((a,[m,n])=>a+(MEAT_SUP[m]||0)*n,0);
+  p += sum(sel.cheese)*SUP.fromage + Object.entries(sel.xm).reduce((a,[m,n])=>a+(MEAT_SUP[m]||0)*n,0);
   if(sel.tFries) p += FRIES_SIDE.find(f=>f.k===sel.tFries).p;
-  if(sel.xDrink) p+= sel.xDrink==="Eau" ? SUP.eau : SUP.canette;
+  p += Object.entries(sel.drinks).reduce((a,[d,n])=>a+(d==="Eau"?SUP.eau:SUP.canette)*n,0);
   return p;
 }
 function updModal(){const u=unitPrice();$("#mQty").textContent=q;$("#mAdd").textContent=`Ajouter ${q} au panier · ${eur(u==null?null:u*q)}`;}
@@ -1087,18 +1087,19 @@ $("#mAdd").onclick=()=>{
   if(it.s && !sel.sauce) return toast("Choisissez votre sauce");
   if(it.ch && !sel.choice) return toast(`Choisissez : ${it.ch.t.toLowerCase()}`);
   if(it.kid && !sel.kidDrink) return toast("Choisissez la boisson du menu");
-  if(sel.supOpen.fromage&&!sel.cheeses.length) return toast("Choisissez votre fromage");
+  if(hasCrud(it) && !sel.crud.length) return toast("Choisissez vos crudités (ou « Pas de crudités »)");
+  if(sel.supOpen.fromage&&!sum(sel.cheese)) return toast("Choisissez votre fromage");
   if(sel.supOpen.viande&&!Object.keys(sel.xm).length) return toast("Choisissez la viande en plus");
   if(sel.choice) opts.push(`${it.ch.t} : ${sel.choice}`);
   if(sel.kidDrink) opts.push("Boisson : "+sel.kidDrink);
   if(sel.sauce) opts.push("Sauce : "+sel.sauce);
   const qtxt=o=>Object.entries(o).map(([k,n])=>n>1?`${n} × ${k}`:k).join(", ");
   if(Object.keys(sel.xs).length) opts.push("+ Sauce : "+qtxt(sel.xs));
-  opts.push(...sel.sans);
-  if(sel.cheeses.length) opts.push("+ Fromage : "+sel.cheeses.join(", "));
+  if(sel.crud.length) opts.push(sel.crud.includes(NO_CRUD)?NO_CRUD:"Crudités : "+sel.crud.join(", "));
+  if(sum(sel.cheese)) opts.push("+ Fromage : "+qtxt(sel.cheese));
   if(Object.keys(sel.xm).length) opts.push("+ Viande : "+qtxt(sel.xm));
   if(sel.tFries) opts.push("+ "+FRIES_SIDE.find(f=>f.k===sel.tFries).n);
-  if(sel.xDrink) opts.push(sel.xDrink==="Eau"?"+ Bouteille d'eau":"+ Canette : "+sel.xDrink);
+  if(sum(sel.drinks)) opts.push("+ Boisson : "+qtxt(Object.fromEntries(Object.entries(sel.drinks).map(([d,n])=>[d==="Eau"?"Eau":d,n]))));
   flyToCart($("#mEmo"), it.e, it.id);
   addLine({id:it.id,n:name,e:it.e,opts,q,u:unitPrice(),sel:JSON.parse(JSON.stringify(sel))});
   closeAll(); toast(`${q} × ${name} ajouté`);
@@ -1112,13 +1113,13 @@ function addLine(l){
 
 /* ---------- Recommander ---------- */
 function renderReorder(){
-  const last=LS.get("kf-last5",null), el=$("#reorder");
+  const last=LS.get("kf-last6",null), el=$("#reorder");
   if(!last||!last.length){el.classList.remove("show");return;}
   el.classList.add("show");
   $("#reorderTxt").textContent=last.map(l=>`${l.q} × ${l.n}`).join(", ");
 }
 $("#reorderBtn").onclick=()=>{
-  const last=LS.get("kf-last5",[]); if(!last.length) return;
+  const last=LS.get("kf-last6",[]); if(!last.length) return;
   last.forEach(l=>addLine({...l}));
   toast("Dernière commande ajoutée au panier");
   if(innerWidth<1100){step="cart";renderCart();openLayer($("#drawer"));}
@@ -1198,7 +1199,7 @@ function renderStepCheckout(){
     <label class="f">Prénom</label><input class="f-in" id="fName" value="${esc(order.name)}" placeholder="Votre prénom" autocomplete="given-name">
     <label class="f">Téléphone</label><input class="f-in" id="fTel" value="${esc(order.tel)}" placeholder="06 12 34 56 78" type="tel" autocomplete="tel">
     <label class="f">E-mail <small style="font-weight:400;color:var(--muted)">· pour recevoir la confirmation</small></label><input class="f-in" id="fEmail" value="${esc(order.email)}" placeholder="vous@exemple.fr" type="email" autocomplete="email">
-    <label class="f">Note pour la cuisine</label><input class="f-in" id="fNote" value="${esc(order.note)}" placeholder="Bien cuit, sans piment…">
+    <label class="f">Ajoutez une remarque</label><input class="f-in" id="fNote" value="${esc(order.note)}" placeholder="Bien cuit, sans piment…">
     <label class="f">Paiement</label>
     <div class="pay">
       ${CB_ON?`<label><input type="radio" name="pay" value="cb" ${order.pay==="cb"?"checked":""}> 💳 Carte bancaire en ligne <small style="color:var(--muted)">· paiement sécurisé</small></label>`:`<p class="mini-note">💳 Paiement par carte en ligne bientôt disponible.</p>`}
@@ -1251,7 +1252,7 @@ async function place(){
     const r=await fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
     const d=await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(d.error||"Commande impossible pour le moment");
-    LS.set("kf-last5",cart.map(({id,n,e,opts,q,u,sel})=>({id,n,e,opts,q,u,sel})));
+    LS.set("kf-last6",cart.map(({id,n,e,opts,q,u,sel})=>({id,n,e,opts,q,u,sel})));
     if(d.url){ LS.set("kf-pay",d.token); location.href=d.url; return; }   /* paiement Stripe : le panier est vidé au retour */
     setActive(d.token); cart=[]; saveCart(); step="done"; renderCart();
   }catch(e){ toast(e.message); placing=false; renderCart(); }

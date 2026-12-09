@@ -6,7 +6,7 @@ const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "
 const a = html.indexOf("const SAUCES = ["), b = html.indexOf("\n];", html.indexOf("const MENU = ["));
 if (a < 0 || b < 0) throw new Error("Bloc carte introuvable dans index.html");
 const code = html.slice(a, b + 3) + `
-;__out = {SAUCES,SANS,CHEESES,MEAT_SUP,MAX_SAUCES,MAX_XMEAT,DRINKS,SUP,TACOS_SIZES,FRIES_SIDE,TACOS_MEATS,
+;__out = {SAUCES,CRUDITES,NO_CRUD,CHEESES,MAX_CHEESE,MAX_DRINKS,MEAT_SUP,MAX_SAUCES,MAX_XMEAT,DRINKS,SUP,TACOS_SIZES,FRIES_SIDE,TACOS_MEATS,
  MAX_KM,ZONES,COMMUNES,MIN_DELIVERY,SERVICE_FEE,PAY_DISCOUNT,
  ITEMS: MENU.flatMap(c=>c.items).map(({id,n,p,s,fr,x,sup,ch,kid,kidMenu,tacos,unit})=>({id,n,p,s,fr,x,sup,ch,kid,kidMenu,tacos,unit}))};`;
 const ctx = { LS: { get: (k, d) => d, set() {} }, __out: null, cart: [], order: {} };
