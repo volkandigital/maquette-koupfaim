@@ -141,3 +141,5 @@ begin
 end $$;
 revoke all on function public.report_fake(uuid) from public, anon;
 grant execute on function public.report_fake(uuid) to authenticated;
+
+alter table public.orders add column if not exists pay_with text not null default '';

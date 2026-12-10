@@ -775,6 +775,7 @@ const MIN_DELIVERY = 0;   /* pas de minimum de commande */
 /* Réduction pour paiement au retrait / à la livraison (espèces ou CB sur le TPE).
    Une réduction liée au moyen de paiement est autorisée ; un supplément ne l'est pas (art. L112-12 CMF). */
 const SERVICE_FEE = 1.00;   /* frais de service : toute commande passée sur le site */
+const PAY_WITH = ["Espèces","Carte bancaire","Ticket restaurant","Chèques vacances"];  /* paiement à la réception */
 const PAY_DISCOUNT = 1.00;  /* réduction : paiement au comptoir / à la livraison (espèces ou TPE) */
 const payDiscount = () => cart.length && order.pay==="boutique" ? Math.min(PAY_DISCOUNT, subtotal()) : 0;
 /* Délais moyens : réglables depuis l'écran cuisine pendant les rushs */
@@ -1243,7 +1244,7 @@ function renderStepCart(){
   }
   $("#dBody").innerHTML=closedNote()+linesHTML();
   $("#dFoot").innerHTML=`${pendingNote()}<div class="totals big"><span>Sous-total</span><span>${eur(subtotal())}</span></div>
-    <p class="mini-note" style="margin:2px 0 8px">+ ${eur(SERVICE_FEE)} de frais de service · 💡 −${eur(PAY_DISCOUNT)} si vous payez ${order.mode==="delivery"?"à la livraison":"au retrait"} (espèces ou carte)${order.mode==="delivery"?" · frais de livraison selon la distance":""}.</p>
+    <p class="mini-note" style="margin:2px 0 8px">+ ${eur(SERVICE_FEE)} de frais de service · 💡 −${eur(PAY_DISCOUNT)} si vous payez ${order.mode==="delivery"?"à la livraison":"au retrait"} (espèces, carte, ticket restaurant ou chèques vacances)${order.mode==="delivery"?" · frais de livraison selon la distance":""}.</p>
     <button class="btn btn-primary full" id="toCheckout">${isOpen()?"Commander":"Précommander"} · ${eur(subtotal())}</button>`;
   $("#toCheckout").onclick=()=>{step="checkout";renderCart();};
 }
@@ -1271,8 +1272,10 @@ function renderStepCheckout(){
     <label class="f">Paiement</label>
     <div class="pay">
       ${CB_ON?`<label><input type="radio" name="pay" value="cb" ${order.pay==="cb"?"checked":""}> 💳 Carte bancaire en ligne <small style="color:var(--muted)">· paiement sécurisé</small></label>`:`<p class="mini-note">💳 Paiement par carte en ligne bientôt disponible.</p>`}
-      <label><input type="radio" name="pay" value="boutique" ${order.pay==="boutique"?"checked":""}> 🤝 ${del?"À la livraison":"Au retrait"} : espèces ou carte <b style="color:var(--herb)">−${eur(PAY_DISCOUNT)}</b></label>
-    </div>`;
+      <label><input type="radio" name="pay" value="boutique" ${order.pay==="boutique"?"checked":""}> 🤝 ${del?"À la livraison":"Au retrait"} <b style="color:var(--herb)">−${eur(PAY_DISCOUNT)}</b></label>
+    </div>
+    ${order.pay==="boutique"?`<label class="f">Vous paierez ${del?"au livreur":"au comptoir"} en…</label>
+    <div class="pay pay-with">${PAY_WITH.map(w=>`<label><input type="radio" name="payWith" value="${w}" ${order.payWith===w?"checked":""}> ${w}</label>`).join("")}</div>`:""}`;
   $("#back").onclick=()=>{grab();step="cart";renderCart();};
   $("#dBody").querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{grab();order.mode=b.dataset.mode;renderCart();});
   const fa=$("#fAddr");
@@ -1315,6 +1318,7 @@ function grab(){
   order.addr2=v("#fAddr2")??order.addr2;
   order.note=v("#fNote")??order.note;
   const p=document.querySelector("input[name=pay]:checked"); if(p)order.pay=p.value;
+  const w=document.querySelector("input[name=payWith]:checked"); if(w)order.payWith=w.value;
 }
 /* Téléphone français : même contrôle que le serveur */
 function normTel(v){
@@ -1352,9 +1356,10 @@ async function place(){
   if(del&&!order.addr) return toast("Choisissez votre adresse dans la liste");
   if(del&&!order.addr.ok) return toast(`Hors zone : on livre jusqu'à ${MAX_KM} km`);
   if(cart.some(l=>l.u==null)) return toast("Retirez les produits au prix à confirmer");
+  if(order.pay==="boutique"&&!PAY_WITH.includes(order.payWith)) return toast("Choisissez votre moyen de paiement");
   if(placing) return;
   const [off,m]=order.slot.split("|").map(Number);
-  const body={mode:order.mode,pay:order.pay,name:order.name,tel,email:order.email,address:order.addr?order.addr.label:"",addr2:order.addr2,
+  const body={mode:order.mode,pay:order.pay,payWith:order.payWith,name:order.name,tel,email:order.email,address:order.addr?order.addr.label:"",addr2:order.addr2,
     note:order.note,when:slotLabel({off,m}),pre:!isOpen(),lines:cart.map(({id,sel,q})=>({id,sel,q}))};
   placing=true; const btn=$("#place"); if(btn){btn.disabled=true;btn.textContent="Envoi en cours…";}
   try{
@@ -1413,7 +1418,7 @@ function renderTrack(){
     <h4>${o.status==="terminee"?"Merci et bon appétit !":o.pre?"Précommande enregistrée":"Commande envoyée 🎉"}</h4>
     <div class="when">${o.mode==="delivery"?"Livraison prévue":"Retrait prévu"} : <b>${esc(o.when)}</b></div>
     <div class="num">${o.num}</div>
-    <p class="mini-note" style="text-align:center;margin:-4px 0 10px">${o.pay==="cb"?"✅ Payé en ligne":`💶 À régler ${o.mode==="delivery"?"à la livraison":"au retrait"} : ${eur(o.total)}`}</p>
+    <p class="mini-note" style="text-align:center;margin:-4px 0 10px">${o.pay==="cb"?"✅ Payé en ligne":`💶 À régler ${o.mode==="delivery"?"à la livraison":"au retrait"} : ${eur(o.total)}${o.pay_with?" · "+esc(o.pay_with):""}`}</p>
     ${o.email?`<p class="mini-note" style="text-align:center;margin:-6px 0 10px">📧 Récapitulatif envoyé à ${esc(o.email)}</p>`:""}
     <ul class="tsteps">${st.map((s,i)=>`<li class="${i<idx||o.status==="terminee"?"done":i===idx?"cur":""}"><i>${i<idx||o.status==="terminee"?"✓":i+1}</i>${s[1]}<small>${s[2]}</small></li>`).join("")}</ul>
     <div class="recap">${o.lines.map(l=>`<div><span>${l.q} × ${esc(l.n)}</span><span>${eur(lineTotal(l))}</span></div>`).join("")}
@@ -1554,7 +1559,7 @@ ${foodHtml}
 ${bag.length?INV("DANS LE SAC",10)+bag.map(b=>R(`<span style="display:block;padding-left:7vw;text-indent:-7vw">${CHK}${b.n} × ${esc(b.k)}</span>`,b.p?eur(b.p*b.n):"inclus","margin:1vw 0")).join(""):""}
 ${SEP}
 <div style="font-size:11vw;font-weight:bold">Total ${eur(+o.total)}</div>
-${paid?INV("DÉJÀ PAYÉ<br><span style='font-size:8vw'>ne rien encaisser</span>",11):INV("À ENCAISSER "+eur(+o.total)+(del?"<br><span style='font-size:8vw'>Prévoir la monnaie</span>":""),11)}
+${paid?INV("DÉJÀ PAYÉ<br><span style='font-size:8vw'>ne rien encaisser</span>",11):INV("À ENCAISSER "+eur(+o.total)+(o.pay_with?"<br>"+esc(o.pay_with).toUpperCase():"")+(del&&(!o.pay_with||o.pay_with==="Espèces")?"<br><span style='font-size:8vw'>Prévoir la monnaie</span>":del&&o.pay_with==="Carte bancaire"?"<br><span style='font-size:8vw'>Prendre le terminal CB</span>":""),11)}
 <div style="text-align:center;font-size:5vw;margin-top:2vw">Bon de commande – ticket de caisse sur demande</div>
 <div style="height:8vw"></div></body></html>`;
   const back=location.origin+location.pathname+"?cuisine=1";   /* PassPRNT perd le « # » : on revient par ?cuisine=1 */
@@ -1573,7 +1578,7 @@ function renderKitchen(){
       const [nx,lbl]=nextOf(o), d=new Date(o.created_at);
       return `<div class="kcard ${flashNew.has(o.id)?"new":""}">
         <div class="kc-top"><span class="kc-num">${o.num}</span><span class="kc-mode ${o.mode==="delivery"?"del":""}">${o.mode==="delivery"?"🛵 Livraison":"🥡 À emporter"}</span></div>
-        <div class="kc-meta">${o.pre?"<b style='color:var(--mustard)'>PRÉCOMMANDE</b> · ":""}Pour <b>${esc(o.when_label)}</b> · reçue à ${fmtMin(d.getHours()*60+d.getMinutes())}<br>${esc(o.name)} · <a href="tel:${esc(o.tel.replace(/\s/g,""))}" style="color:inherit">${esc(o.tel)}</a>${o.address?`<br>📍 ${esc(o.address)} · ${esc(o.zone)}`:""}<br>Paiement : ${o.pay==="cb"?"CB en ligne (payé)":`<b style='color:#fff'>à encaisser : ${eur(+o.total)}</b>`}</div>
+        <div class="kc-meta">${o.pre?"<b style='color:var(--mustard)'>PRÉCOMMANDE</b> · ":""}Pour <b>${esc(o.when_label)}</b> · reçue à ${fmtMin(d.getHours()*60+d.getMinutes())}<br>${esc(o.name)} · <a href="tel:${esc(o.tel.replace(/\s/g,""))}" style="color:inherit">${esc(o.tel)}</a>${o.address?`<br>📍 ${esc(o.address)} · ${esc(o.zone)}`:""}<br>Paiement : ${o.pay==="cb"?"CB en ligne (payé)":`<b style='color:#fff'>à encaisser : ${eur(+o.total)}${o.pay_with?" · "+esc(o.pay_with):""}</b>`}</div>
         <ul>${o.lines.map(l=>`<li><b>${l.q} × ${esc(l.n)}</b> <span style="opacity:.75">· ${eur(l.u*l.q)}</span>${l.opts.length?`<small>${esc(l.opts.join(" · "))}</small>`:""}</li>`).join("")}</ul>
         ${o.note?`<div class="kc-note">📝 ${esc(o.note)}</div>`:""}
         <div class="kc-act">${nx?`<button data-adv="${o.id}" data-to="${nx}">${lbl}</button>`:""}<button class="sec" data-print="${o.id}" title="Imprimer le ticket">🖨</button>${o.pay==="boutique"?`<button class="sec" data-fake="${o.id}" title="Fausse commande : annule et oblige ce client à payer en ligne">🚫</button>`:""}<button class="sec" data-adv="${o.id}" data-to="terminee" title="Clôturer">✕</button></div>
@@ -1829,9 +1834,9 @@ const LEGAL = {
   <p>Les textes, illustrations et le logo du site appartiennent à Le Koup'Faim. Toute reproduction sans autorisation est interdite.</p>`,
  cgv:()=>`<h2>Conditions générales de vente</h2>
   <h3>1. Objet</h3><p>Les présentes conditions s'appliquent aux commandes passées sur ce site auprès de la société GOURAYA (SAS), exploitant le restaurant Le Koup'Faim, 16 rue du Général de Gaulle, 59400 Cambrai (SIRET 802 633 644 00017).</p>
-  <h3>2. Produits et prix</h3><p>Les plats sont décrits sur la carte en ligne. Les prix sont indiqués en euros TTC. Chaque commande passée sur le site comprend des frais de service de ${eur(SERVICE_FEE)}. Une réduction de ${eur(PAY_DISCOUNT)} est accordée sur les commandes payées au retrait ou à la livraison (espèces ou carte bancaire sur le terminal du restaurant). Les frais de service, de livraison et la réduction éventuelle sont affichés avant la validation de la commande. Le restaurant peut modifier ses prix à tout moment ; le prix appliqué est celui affiché au moment de la commande.</p>
+  <h3>2. Produits et prix</h3><p>Les plats sont décrits sur la carte en ligne. Les prix sont indiqués en euros TTC. Chaque commande passée sur le site comprend des frais de service de ${eur(SERVICE_FEE)}. Une réduction de ${eur(PAY_DISCOUNT)} est accordée sur les commandes payées au retrait ou à la livraison (espèces, carte bancaire sur le terminal du restaurant, ticket restaurant ou chèques vacances). Les frais de service, de livraison et la réduction éventuelle sont affichés avant la validation de la commande. Le restaurant peut modifier ses prix à tout moment ; le prix appliqué est celui affiché au moment de la commande.</p>
   <h3>3. Commande</h3><p>La commande est ferme dès que vous cliquez sur le bouton de validation. Vous recevez par e-mail la confirmation de votre commande (détail, prix, frais, mode de retrait ou de livraison) et pouvez suivre son avancement en ligne. En cas de produit indisponible, le restaurant vous contacte par téléphone.</p>
-  <h3>4. Paiement</h3><p>Par carte bancaire en ligne (paiement sécurisé, vos données bancaires ne transitent pas par le restaurant) ou au retrait / à la livraison : espèces ou carte bancaire sur le terminal du restaurant (réduction de ${eur(PAY_DISCOUNT)}).</p>
+  <h3>4. Paiement</h3><p>Par carte bancaire en ligne (paiement sécurisé, vos données bancaires ne transitent pas par le restaurant) ou au retrait / à la livraison : espèces, carte bancaire sur le terminal du restaurant, ticket restaurant ou chèques vacances (réduction de ${eur(PAY_DISCOUNT)}).</p>
   <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, sans minimum de commande. Frais de livraison : ${eur(BASE_FEE)} jusqu'à ${BASE_KM} km, puis ${eur(PRICE_PER_KM)} par kilomètre commencé au-delà, dans la limite de ${eur(MAX_FEE)}. La distance est celle de l'itinéraire routier le plus court entre le restaurant et l'adresse de livraison, calculée à partir des données publiques de l'IGN ; elle est affichée avant la validation de la commande. Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence. Le paiement au retrait ou à la livraison est limité à 2 commandes en cours par client. Une commande non honorée (client absent, coordonnées fausses) peut entraîner l'obligation de payer en ligne les commandes suivantes.</p>
   <h3>6. Droit de rétractation</h3><p>Conformément à l'article L221-28, 4° du Code de la consommation, le droit de rétractation ne s'applique pas aux plats préparés, qui sont des biens susceptibles de se détériorer rapidement. Pour annuler une commande avant sa préparation, appelez le 03 27 74 12 88.</p>
   <h3>7. Réclamations</h3><p>Pour toute réclamation (erreur, produit manquant), contactez le restaurant au 03 27 74 12 88 ou à fahimnait@gmail.com.</p>
