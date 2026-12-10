@@ -1515,7 +1515,9 @@ function printOrder(o){
       if((m=x.match(/^Boisson : (.*)$/))){ addBag(l.q,m[1]+" (incluse au menu)",0); continue; }
       if(x==="Sauce : Sans sauce"){ rows.push(BOX("SANS SAUCE")); continue; }
       if(x===NO_CRUD){ rows.push(BOX("SANS CRUDITÉS")); continue; }
-      if((m=x.match(/^Crudités : (.*)$/))){ const have=m[1].split(", "), miss=CRUDITES.filter(c=>!have.includes(c)); if(miss.length) rows.push(BOX("SANS "+esc(miss.join(", ").toUpperCase()))); continue; }
+      if((m=x.match(/^Crudités : (.*)$/))){ const have=m[1].split(", "), miss=CRUDITES.filter(c=>!have.includes(c));
+        if(have.length===1) rows.push(BOX("CRUDITÉS : "+esc(have[0].toUpperCase())+" SEULEMENT"));   /* une seule crudité : on l'écrit directement */
+        else if(miss.length) rows.push(BOX("SANS "+esc(miss.join(", ").toUpperCase()))); continue; }
       const isSup=x.startsWith("+");
       if((m=x.match(/^(\+ \w+|Viandes) : (.*)$/))&&m[2].includes(", ")){
         rows.push(bul("• "+esc(m[1])+" :"));
