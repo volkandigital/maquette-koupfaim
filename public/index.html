@@ -1491,37 +1491,68 @@ function optPrice(opt){
 }
 function printOrder(o){
   const t=new Date(o.created_at);
-  /* Ticket 80 mm : tailles en vw (% de la largeur du ticket), quelle que soit la largeur utilisée par PassPRNT */
-  const B="border-top:1.2vw solid #000;margin:2vw 0";
+  const R=(a,b="",st="")=>`<div style="display:flex;justify-content:space-between;gap:2vw;${st}"><span style="flex:1;min-width:0">${a}</span><span style="white-space:nowrap">${b}</span></div>`;
+  const bul=(x,ind=7)=>`<span style="display:block;padding-left:${ind}vw;text-indent:-4vw">${x}</span>`;
+  const BOX=x=>`<div style="margin:0.8vw 0 0.8vw 3vw"><span style="display:inline-block;border:0.9vw solid #000;padding:0 2vw;font-weight:bold">${x}</span></div>`;
+  const CHK=`<span style="display:inline-block;width:5vw;height:5vw;border:0.6vw solid #000;margin-right:2vw;vertical-align:-0.6vw"></span>`;
+  /* Ordre de fabrication : sauce incluse, viande/parfum, retraits, frites, viande, fromage, puis sauces en supplément */
+  const rank=x=>x.startsWith("Sauce : ")?0:x.startsWith("Viandes : ")?1:(x===NO_CRUD||x.startsWith("Crudités"))?3:/^\+ (Frites|Grande frites)/.test(x)?4:x.startsWith("+ Viande")?5:x.startsWith("+ Fromage")?6:x.startsWith("+ Sauce")?7:x.startsWith("+")?8:2;
+  const bag=[], addBag=(n,k,p)=>{const e=bag.find(b=>b.k===k&&b.p===p); if(e) e.n+=n; else bag.push({n,k,p});};
+  const food=[];
+  for(const l of o.lines){
+    if(/^(bo|de)-/.test(l.id||"")){ const ch=(l.opts.find(x=>/^(Boisson|Parfum) : /.test(x))||"").replace(/^(Boisson|Parfum) : /,""); addBag(l.q,ch?(l.id==="bo-canette"?ch+" (canette)":l.n+" · "+ch):l.n,+l.u); }
+    else food.push(l);
+  }
+  const lineHtml=l=>{
+    let moved=0; const rows=[];
+    for(const x of [...l.opts].sort((a,b)=>rank(a)-rank(b))){
+      let m;
+      if((m=x.match(/^\+ (Boisson|Dessert) : (.*)$/))){
+        for(const {n,k} of optItems(m[2])){ const dr=m[1]==="Boisson", p=dr?(k==="Eau"?SUP.eau:SUP.canette):dessertPrice(k);
+          addBag(n*l.q, dr?(k==="Eau"?"Eau (bouteille)":k+" (canette)"):k, p); moved+=p*n; }
+        continue;
+      }
+      if((m=x.match(/^Boisson : (.*)$/))){ addBag(l.q,m[1]+" (incluse au menu)",0); continue; }
+      if(x==="Sauce : Sans sauce"){ rows.push(BOX("SANS SAUCE")); continue; }
+      if(x===NO_CRUD){ rows.push(BOX("SANS CRUDITÉS")); continue; }
+      if((m=x.match(/^Crudités : (.*)$/))){ const have=m[1].split(", "), miss=CRUDITES.filter(c=>!have.includes(c)); if(miss.length) rows.push(BOX("SANS "+esc(miss.join(", ").toUpperCase()))); continue; }
+      const isSup=x.startsWith("+");
+      if((m=x.match(/^(\+ \w+|Viandes) : (.*)$/))&&m[2].includes(", ")){
+        rows.push(bul("• "+esc(m[1])+" :"));
+        for(const {n,k} of optItems(m[2])){ const lab=(n>1?n+" × ":"")+k; rows.push(R(bul("– "+esc(lab),12),isSup?"+"+eur(optPrice(m[1]+" : "+lab)):"")); }
+      } else { const p=isSup?optPrice(x):0; rows.push(R(bul("• "+esc(x)),isSup&&p?"+"+eur(p):"")); }
+    }
+    const sup=l.opts.reduce((a,x)=>a+optPrice(x),0), base=Math.max(0,+l.u-sup), tot=(+l.u-moved)*l.q;
+    return `<div style="margin:0 0 3vw">${R(`<b style="font-size:10vw;line-height:1.1">${l.q} × ${esc(l.n)}</b>`,`<b>${eur(base)}</b>`)}${rows.join("")}${(sup-moved>0.001)||l.q>1?R("",`<b>= ${eur(tot)}</b>`,"border-top:0.6vw dashed #000;margin-top:1vw"):""}</div>`;
+  };
+  const foodHtml=food.map(lineHtml).join("");
+  const nArt=food.reduce((a,l)=>a+l.q,0)+bag.reduce((a,b)=>a+b.n,0);
+  const SEP=`<div style="border-top:1.2vw solid #000;margin:2vw 0"></div>`;
+  const INV=(x,fs)=>`<div style="text-align:center;font-size:${fs}vw;font-weight:bold;background:#000;color:#fff;padding:1.5vw 1vw;margin:1.5vw 0;line-height:1.15">${x}</div>`;
+  const wl=String(o.when_label||""), wm=wl.match(/^(Aujourd'hui|Demain) · (.+)$/), when=wm?(wm[1]==="Demain"?"DEMAIN ":"")+wm[2]:wl;
+  const allergy=/allerg|gluten|arachide|cacahu|noix|lactose|s[ée]same|crustac|intol[ée]ran|c[ée]liaque/i.test(o.note||"");
+  const note=o.note?(allergy?INV("ATTENTION ALLERGIE<br><span style='font-size:8vw'>"+esc(o.note)+"</span>",10)
+    :`<div style="border:1.2vw solid #000;padding:1.5vw;margin:1.5vw 0;font-size:8.5vw"><b>Remarque :</b> ${esc(o.note)}</div>`):"";
+  const del=o.mode==="delivery", paid=o.pay==="cb";
   const html=`<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0 1vw;font-family:Arial,Helvetica,sans-serif;font-size:7.5vw;line-height:1.2;color:#000">
 <div style="text-align:center;font-size:7vw;font-weight:bold">Le Koup'Faim</div>
 <div style="text-align:center;font-size:20vw;font-weight:bold;line-height:1.05">${o.num}</div>
-<div style="text-align:center;font-size:13vw;font-weight:bold;background:#000;color:#fff;padding:1.5vw 0;margin:1vw 0">${o.mode==="delivery"?"LIVRAISON":"À EMPORTER"}</div>
+${INV(del?"LIVRAISON":"À EMPORTER",13)}
 ${o.pre?`<div style="text-align:center;font-size:10vw;font-weight:bold;border:1.2vw solid #000;margin:1vw 0">PRÉCOMMANDE</div>`:""}
-<div style="font-size:8.5vw;font-weight:bold">${esc(o.when_label)}</div>
-<div>Reçue à ${fmtMin(t.getHours()*60+t.getMinutes())}</div>
-<div style="font-weight:bold">${esc(o.name)}</div>
+<div style="text-align:center;font-size:13vw;font-weight:bold;line-height:1.1">POUR ${esc(when)}</div>
+<div style="text-align:center">Reçue à ${fmtMin(t.getHours()*60+t.getMinutes())} · <b>${nArt} article${nArt>1?"s":""}</b></div>
+${note}
+<div style="font-size:10vw;font-weight:bold;margin-top:1.5vw">${esc(o.name)}</div>
 <div>${esc(o.tel)}</div>
 ${o.address?`<div style="font-weight:bold">${esc(o.address)}</div>${o.zone?`<div>${esc(o.zone)}</div>`:""}`:""}
-<div style="${B}"></div>
-${o.lines.map(l=>{
-  const R=(a,b,st="")=>`<div style="display:flex;justify-content:space-between;gap:2vw;${st}"><span style="flex:1;min-width:0">${a}</span><span style="white-space:nowrap">${b}</span></div>`;
-  const sup=l.opts.reduce((a,x)=>a+optPrice(x),0), base=Math.max(0,+l.u-sup);
-  const rows=l.opts.map(x=>{
-    const m=x.match(/^(Crudités|\+ \w+|Viandes) : (.*)$/), p=optPrice(x), isSup=x.startsWith("+");
-    if(m&&m[2].includes(", ")){
-      const unit=isSup?optItems(m[2]).map(({n,k})=>({n,k,p:optPrice(m[1]+" : "+(n>1?n+" × ":"")+k)})):null;
-      return `<div style="padding-left:7vw;text-indent:-4vw">• ${esc(m[1])} :</div>`+m[2].split(", ").map((y,ix)=>R(`<span style="display:block;padding-left:12vw;text-indent:-4vw">– ${esc(y)}</span>`,unit?"+"+eur(unit[ix].p):"")).join("");
-    }
-    return R(`<span style="display:block;padding-left:7vw;text-indent:-4vw">• ${esc(x)}</span>`,isSup&&p?"+"+eur(p):"");
-  }).join("");
-  return `<div style="margin:0 0 3vw">${R(`<b style="font-size:10vw;line-height:1.1">${l.q} × ${esc(l.n)}</b>`,`<b>${eur(base)}</b>`)}${rows}${sup||l.q>1?R("",`<b>= ${eur(l.u*l.q)}</b>`,"border-top:0.6vw dashed #000;margin-top:1vw"):""}</div>`;
-}).join("")}
-${o.note?`<div style="border:1.2vw solid #000;padding:1.5vw;margin:2vw 0;font-size:8.5vw"><b>Remarque :</b> ${esc(o.note)}</div>`:""}
-<div style="${B}"></div>
+${SEP}
+${foodHtml}
+${bag.length?INV("DANS LE SAC",10)+bag.map(b=>R(`<span style="display:block;padding-left:7vw;text-indent:-7vw">${CHK}${b.n} × ${esc(b.k)}</span>`,b.p?eur(b.p*b.n):"inclus","margin:1vw 0")).join(""):""}
+${SEP}
 <div style="font-size:11vw;font-weight:bold">Total ${eur(+o.total)}</div>
-<div style="font-size:9vw;font-weight:bold">${o.pay==="cb"?"PAYÉ EN LIGNE":"À ENCAISSER"}</div>
+${paid?INV("DÉJÀ PAYÉ<br><span style='font-size:8vw'>ne rien encaisser</span>",11):INV("À ENCAISSER "+eur(+o.total)+(del?"<br><span style='font-size:8vw'>Prévoir la monnaie</span>":""),11)}
+<div style="text-align:center;font-size:5vw;margin-top:2vw">Bon de commande – ticket de caisse sur demande</div>
 <div style="height:8vw"></div></body></html>`;
   const back=location.origin+location.pathname+"?cuisine=1";   /* PassPRNT perd le « # » : on revient par ?cuisine=1 */
   location.href="starpassprnt://v1/print/nopreview?size=3&popup=no&back="+encodeURIComponent(back)+"&html="+encodeURIComponent(html);
