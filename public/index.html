@@ -1306,7 +1306,8 @@ async function tsToken(){
   if(!TS_KEY) return "";
   ensureTs();
   const get=()=>(window.turnstile&&tsId)?turnstile.getResponse(tsId)||"":"";
-  if(!get()) await new Promise(r=>{ tsWait=r; setTimeout(r,15000); });
+  if(!get()) await new Promise(r=>{ tsWait=r; setTimeout(r,2500); });
+  if(!get()){ toast("Cochez « Vérifiez que vous êtes humain » en bas de l'écran"); await new Promise(r=>{ tsWait=r; setTimeout(r,90000); }); }
   return get();
 }
 function tsReset(){ try{ if(window.turnstile&&tsId) turnstile.reset(tsId); }catch(e){} }
