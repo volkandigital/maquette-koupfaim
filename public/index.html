@@ -709,6 +709,8 @@ const PHOTO_CH = {"de-tiramisu":{"Oreo":"tiramisu-oreo","Chocolat Daim":"tiramis
 const dessertItems = () => MENU.flatMap(c=>c.items).filter(it=>it.id.startsWith("de-"));
 const dessertKey = (it,o) => o ? `${it.n} · ${o}` : it.n;
 const dessertPrice = k => { for(const it of dessertItems()){ if(it.ch?it.ch.o.some(o=>dessertKey(it,o)===k):it.n===k) return it.p; } return 0; };
+/* Viandes du tacos : « 2 × Kebab, Poulet » (une même viande peut être prise plusieurs fois) */
+const meatsTxt = a => [...new Set(a)].map(m=>{const n=a.filter(x=>x===m).length; return n>1?`${n} × ${m}`:m;}).join(", ");
 const pic = (id,e) => PHOTO[id] ? `<img class="ph" src="img/${PHOTO[id]}.webp" alt="" loading="lazy">` : art(e);
 const ART = {
  pita:`<path d="M7 29h50c0 16-11 27-25 27S7 45 7 29z" fill="${BR}" ${S}/><path d="M13 36c8 6 30 6 38 0" fill="none" stroke="${BRD}" stroke-width="2.5" stroke-linecap="round"/><path d="M8 29c3-7 8-9 12-4 3-6 9-7 12-2 4-6 10-5 12 1 4-4 10-2 12 5z" fill="${LT}" ${S}/><path d="M12 29c2-6 8-6 10-1 3-5 9-5 11 0 3-5 9-5 11 0 3-4 8-3 9 1z" fill="${MT}" ${S}/><circle cx="21" cy="22" r="4" fill="${TO}" ${S}/><circle cx="44" cy="21" r="3.5" fill="${TO}" ${S}/>`,
@@ -1066,7 +1068,7 @@ function renderModal(){
   if(it.tacos){
     const sz=TACOS_SIZES.find(x=>x.k===sel.size);
     h+=grp("Taille","Choisissez-en 1",true,true,TACOS_SIZES.map(x=>row("radio",x.n,sel.size===x.k,"size",x.k,eur(x.p),`${x.v} viande${x.v>1?"s":""}`)).join(""));
-    h+=grp("Viandes",`Choisissez-en ${sz.v} (${sel.meats.length}/${sz.v})`,true,sel.meats.length===sz.v,TACOS_MEATS.map(m=>row("check",m,sel.meats.includes(m),"meat",m)).join(""));
+    h+=grp("Viandes",`Choisissez-en ${sz.v} (${sel.meats.length}/${sz.v})`,true,sel.meats.length===sz.v,sz.v===1?TACOS_MEATS.map(m=>row("radio",m,sel.meats.includes(m),"meat",m)).join(""):TACOS_MEATS.map(m=>step(m,sel.meats.filter(x=>x===m).length,"tmeat",m,"")).join(""));
     h+=grp("Frites à côté","Choisissez-en 1",false,false,FRIES_SIDE.map(f=>row("radio",f.n,sel.tFries===f.k,"tfries",f.k,"+"+eur(f.p))).join(""));
   }
   if(it.s){
@@ -1102,6 +1104,12 @@ function renderModal(){
 const toggle=(arr,v)=>{const i=arr.indexOf(v);i>-1?arr.splice(i,1):arr.push(v);};
 $("#mBody").addEventListener("click",e=>{
   const b=e.target.closest(".stpb");
+  if(b && b.dataset.k==="tmeat"){
+    const a=sel.meats, v=b.dataset.v, max=TACOS_SIZES.find(x=>x.k===sel.size).v;
+    if(+b.dataset.d>0){ if(a.length>=max) return toast(`${max} viandes maximum pour cette taille`); a.push(v); }
+    else { const i=a.lastIndexOf(v); if(i>-1) a.splice(i,1); }
+    return renderModal();
+  }
   if(b && b.dataset.k==="qty"){ q=Math.max(1,Math.min(99,q+(+b.dataset.d))); return renderModal(); }
   if(b){
     const k=b.dataset.k, o={xs:sel.xs,xm:sel.xm,cheese:sel.cheese,drinks:sel.drinks,desserts:sel.desserts}[k], v=b.dataset.v, d=+b.dataset.d, n=(o[v]||0)+d;
@@ -1141,7 +1149,7 @@ $("#mMinus").onclick=()=>{if(q>1){q--; cur.unit?renderModal():updModal();}};
 $("#mPlus").onclick=()=>{q++; cur.unit?renderModal():updModal();};
 $("#mAdd").onclick=()=>{
   const it=cur, opts=[]; let name=it.n;
-  if(it.tacos){ const sz=TACOS_SIZES.find(x=>x.k===sel.size); if(sel.meats.length<sz.v) return toast(`Choisissez ${sz.v} viande${sz.v>1?"s":""} (${sel.meats.length}/${sz.v})`); name=sz.n; opts.push("Viandes : "+sel.meats.join(", ")); }
+  if(it.tacos){ const sz=TACOS_SIZES.find(x=>x.k===sel.size); if(sel.meats.length<sz.v) return toast(`Choisissez ${sz.v} viande${sz.v>1?"s":""} (${sel.meats.length}/${sz.v})`); name=sz.n; opts.push("Viandes : "+meatsTxt(sel.meats)); }
   if(it.s && !sel.sauce) return toast("Choisissez votre sauce");
   if(it.ch && !sel.choice) return toast(`Choisissez : ${it.ch.t.toLowerCase()}`);
   if(it.kid && !sel.kidDrink) return toast("Choisissez la boisson du menu");
