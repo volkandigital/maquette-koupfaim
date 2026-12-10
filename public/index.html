@@ -1483,11 +1483,21 @@ $("#kvDelay").addEventListener("click",async e=>{
 /* Ticket imprimé par l'appli Star PassPRNT (tablette Android + imprimante TSP143IIIBi en Bluetooth) */
 function printOrder(o){
   const t=new Date(o.created_at);
-  const html=`<html><body style="font-family:sans-serif;width:560px;font-size:26px"><h1 style="text-align:center;margin:0">Le Koup'Faim</h1>
-<h1 style="text-align:center;margin:6px 0">${o.num}</h1><p style="text-align:center;font-size:30px;margin:4px 0"><b>${o.mode==="delivery"?"LIVRAISON":"À EMPORTER"}</b></p>
-<p>${o.pre?"<b>PRÉCOMMANDE</b> · ":""}Pour : <b>${esc(o.when_label)}</b><br>Reçue à ${fmtMin(t.getHours()*60+t.getMinutes())}<br>${esc(o.name)} · ${esc(o.tel)}${o.address?`<br>${esc(o.address)}`:""}</p><hr>
-${o.lines.map(l=>`<p style="margin:6px 0"><b>${l.q} × ${esc(l.n)}</b>${l.opts.length?`<br><span style="font-size:22px">${esc(l.opts.join(" · "))}</span>`:""}</p>`).join("")}
-${o.note?`<hr><p><b>Note :</b> ${esc(o.note)}</p>`:""}<hr><p style="font-size:30px"><b>Total ${eur(+o.total)}</b><br>${o.pay==="cb"?"PAYÉ EN LIGNE":"À ENCAISSER"}</p></body></html>`;
+  /* Ticket 80 mm : page à 576 px (largeur imprimable) pour que PassPRNT ne réduise pas le texte */
+  const html=`<html><head><meta charset="utf-8"><meta name="viewport" content="width=576,initial-scale=1"></head>
+<body style="margin:0;padding:0 4px;width:568px;font-family:Arial,Helvetica,sans-serif;font-size:32px;line-height:1.25;color:#000">
+<div style="text-align:center;font-size:34px;font-weight:bold">Le Koup'Faim</div>
+<div style="text-align:center;font-size:84px;font-weight:bold;line-height:1.05;margin:4px 0">${o.num}</div>
+<div style="text-align:center;font-size:46px;font-weight:bold;background:#000;color:#fff;padding:6px 0">${o.mode==="delivery"?"LIVRAISON":"À EMPORTER"}</div>
+${o.pre?`<div style="text-align:center;font-size:40px;font-weight:bold;border:4px solid #000;margin-top:8px">PRÉCOMMANDE</div>`:""}
+<div style="margin:10px 0">Pour : <b style="font-size:40px">${esc(o.when_label)}</b><br>Reçue à ${fmtMin(t.getHours()*60+t.getMinutes())}<br><b>${esc(o.name)}</b> · ${esc(o.tel)}${o.address?`<br><b>${esc(o.address)}</b>${o.zone?` (${esc(o.zone)})`:""}`:""}</div>
+<div style="border-top:4px solid #000;margin:8px 0"></div>
+${o.lines.map(l=>`<div style="margin:0 0 14px"><div style="font-size:42px;font-weight:bold">${l.q} × ${esc(l.n)}</div>${l.opts.map(x=>`<div style="padding-left:16px">• ${esc(x)}</div>`).join("")}</div>`).join("")}
+${o.note?`<div style="border:4px solid #000;padding:6px 8px;margin:6px 0;font-size:36px"><b>Remarque :</b> ${esc(o.note)}</div>`:""}
+<div style="border-top:4px solid #000;margin:8px 0"></div>
+<div style="font-size:46px;font-weight:bold">Total ${eur(+o.total)}</div>
+<div style="font-size:40px;font-weight:bold">${o.pay==="cb"?"PAYÉ EN LIGNE":"À ENCAISSER"}</div>
+<div style="height:30px"></div></body></html>`;
   const back=location.origin+location.pathname+"?cuisine=1";   /* PassPRNT perd le « # » : on revient par ?cuisine=1 */
   location.href="starpassprnt://v1/print/nopreview?size=3&popup=no&back="+encodeURIComponent(back)+"&html="+encodeURIComponent(html);
 }
