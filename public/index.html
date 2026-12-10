@@ -366,6 +366,9 @@ body.kitchen .float-cart{display:none!important}
 .legal-body .todo{background:#fff2a8;padding:0 4px;border-radius:4px}
 .legal-body table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}.legal-body td,.legal-body th{border:1px solid var(--line);padding:6px 8px;text-align:left}
 footer a{color:inherit}
+.nk-credit{display:flex;align-items:center;justify-content:center;gap:8px;margin:28px auto 0;width:max-content;max-width:100%;padding:8px 14px;border-radius:999px;font-size:13px;text-decoration:none;color:#F7F7F4;opacity:.75;transition:opacity .2s}
+.nk-credit:hover{opacity:1}
+.nk-credit b{font-weight:800;letter-spacing:.2px}
 .kv-delay{display:flex;gap:8px;flex-wrap:wrap}.kv-delay .dl{display:flex;align-items:center;gap:6px;background:#333335;border-radius:99px;padding:4px 6px 4px 12px;font-size:13px;font-weight:700}.kv-delay .dl.rush{background:#7a2a12}.kv-delay .dl b{min-width:52px;text-align:center}.kv-delay button{width:28px;height:28px;border-radius:50%;background:#4a4a4d;color:#fff;font-weight:800;font-size:16px}.kv-delay .rst{width:auto;padding:0 10px;border-radius:99px;font-size:12px}
 .kv-btn{background:#333335;color:var(--cream);padding:9px 14px;border-radius:99px;font-size:13px;font-weight:700;text-decoration:none}
 .kv-btn.on{background:var(--herb)}
@@ -562,6 +565,7 @@ img.ph{width:100%;height:100%;object-fit:cover;display:block}
 .ue-card .btn{padding:9px 14px;font-size:13px;margin-right:6px}
 @media (max-width:900px){.ue-info-grid{grid-template-columns:1fr}}
 footer .logo .lw{color:#fff}
+footer .logo{width:max-content}
 </style>
 </head>
 <body>
@@ -640,9 +644,11 @@ footer .logo .lw{color:#fff}
 
 <footer>
   <div class="wrap">
-    <div><span class="logo" style="margin-bottom:10px"><svg class="logo-ic" viewBox="0 0 60 84" fill="none" stroke="#FF7A00" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M31 4l-2 11"/><path d="M9 23c0-6 10-9 21-9s21 3 21 9l-11 42c-1 4-5 6-10 6s-9-2-10-6z"/><path d="M29 71l-1 9"/><g fill="#FF7A00" stroke="none"><path d="M15 30c8-3 19-3 27-1-8 2-18 3-27 6z"/><path d="M47 37c-9-2-20-1-28 2 8 1 19 2 27 4z"/><path d="M18 46c8-3 18-3 25-1-7 2-16 3-25 6z"/><path d="M43 53c-8-2-17-1-23 2 7 1 15 2 22 4z"/><path d="M21 61c6-2 13-2 18-1-5 2-12 3-18 5z"/></g></svg><span class="logo-txt"><span class="lw">Le Koup’</span><span class="lo">Faim</span></span><br>16 rue du Général de Gaulle, 59400 Cambrai</div>
+    <div><span class="logo" style="margin-bottom:10px"><svg class="logo-ic" viewBox="0 0 60 84" fill="none" stroke="#FF7A00" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M31 4l-2 11"/><path d="M9 23c0-6 10-9 21-9s21 3 21 9l-11 42c-1 4-5 6-10 6s-9-2-10-6z"/><path d="M29 71l-1 9"/><g fill="#FF7A00" stroke="none"><path d="M15 30c8-3 19-3 27-1-8 2-18 3-27 6z"/><path d="M47 37c-9-2-20-1-28 2 8 1 19 2 27 4z"/><path d="M18 46c8-3 18-3 25-1-7 2-16 3-25 6z"/><path d="M43 53c-8-2-17-1-23 2 7 1 15 2 22 4z"/><path d="M21 61c6-2 13-2 18-1-5 2-12 3-18 5z"/></g></svg><span class="logo-txt"><span class="lw">Le Koup’</span><span class="lo">Faim</span></span></span>16 rue du Général de Gaulle, 59400 Cambrai</div>
     <div><a href="#" data-legal="mentions">Mentions légales</a> · <a href="#" data-legal="cgv">CGV</a> · <a href="#" data-legal="confid">Confidentialité</a> · <a href="#" data-legal="allergenes">Allergènes et origine des viandes</a> · <a href="#cuisine">Espace cuisine</a><br>© <span id="yr"></span> Le Koup’Faim</div>
   </div>
+  <a class="nk-credit" href="https://nkdigital.fr/?utm_source=lekoupfaim" target="_blank" rel="noopener" aria-label="Site créé par NK Digital (ouvre nkdigital.fr)">Site créé par
+    <svg viewBox="0 0 353 235" width="27" height="18" aria-hidden="true" focusable="false"><path fill="#C9F36B" d="M0 235V70H50V85C62 74 78 68 100 68C140 68 164 89 164 125V235H114V137C114 123 108 112 92 112C68 112 50 125 50 149V235Z"/><path fill="#F7F7F4" d="M178 0H229V137L291 70H353L277 146L353 235H291L229 161V235H178Z"/></svg><b>NK Digital</b></a>
 </footer>
 
 <div class="float-cart" id="floatCart"><button id="floatBtn"><span>Voir le panier (<span id="fcCount">0</span>)</span><span id="fcTotal">X €</span></button></div>
