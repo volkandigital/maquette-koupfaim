@@ -1488,7 +1488,7 @@ function printOrder(o){
 <p>${o.pre?"<b>PRÉCOMMANDE</b> · ":""}Pour : <b>${esc(o.when_label)}</b><br>Reçue à ${fmtMin(t.getHours()*60+t.getMinutes())}<br>${esc(o.name)} · ${esc(o.tel)}${o.address?`<br>${esc(o.address)}`:""}</p><hr>
 ${o.lines.map(l=>`<p style="margin:6px 0"><b>${l.q} × ${esc(l.n)}</b>${l.opts.length?`<br><span style="font-size:22px">${esc(l.opts.join(" · "))}</span>`:""}</p>`).join("")}
 ${o.note?`<hr><p><b>Note :</b> ${esc(o.note)}</p>`:""}<hr><p style="font-size:30px"><b>Total ${eur(+o.total)}</b><br>${o.pay==="cb"?"PAYÉ EN LIGNE":"À ENCAISSER"}</p></body></html>`;
-  const back=location.origin+location.pathname+"#cuisine";
+  const back=location.origin+location.pathname+"?cuisine=1";   /* PassPRNT perd le « # » : on revient par ?cuisine=1 */
   location.href="starpassprnt://v1/print/nopreview?size=3&popup=no&back="+encodeURIComponent(back)+"&html="+encodeURIComponent(html);
 }
 function renderKitchen(){
@@ -1796,6 +1796,7 @@ $("#legalX").onclick=closeAll;
 
 /* ---------- Navigation site / cuisine ---------- */
 function route(){
+  if(new URLSearchParams(location.search).has("cuisine")) history.replaceState(null,"",location.pathname+"#cuisine");
   const lg=location.hash.slice(1);
   if(LEGAL[lg]){ history.replaceState(null,"",location.pathname+location.search); setTimeout(()=>{$("#legalBody").innerHTML=LEGAL[lg]();openLayer($("#legal"));},100); }
   const k=location.hash==="#cuisine";
