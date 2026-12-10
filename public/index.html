@@ -1517,7 +1517,8 @@ function printOrder(o){
       if(x===NO_CRUD){ rows.push(BOX("SANS CRUDITÉS")); continue; }
       if((m=x.match(/^Crudités : (.*)$/))){ const have=m[1].split(", "), miss=CRUDITES.filter(c=>!have.includes(c));
         if(have.length===1) rows.push(BOX("CRUDITÉS : "+esc(have[0].toUpperCase())+" SEULEMENT"));   /* une seule crudité : on l'écrit directement */
-        else if(miss.length) rows.push(BOX("SANS "+esc(miss.join(", ").toUpperCase()))); continue; }
+        else if(miss.length) rows.push(BOX("SANS "+esc(miss.join(", ").toUpperCase())));
+        else rows.push(bul("• <b>Crudités complètes</b>")); continue; }
       const isSup=x.startsWith("+");
       if((m=x.match(/^(\+ \w+|Viandes) : (.*)$/))&&m[2].includes(", ")){
         rows.push(bul("• "+esc(m[1])+" :"));
