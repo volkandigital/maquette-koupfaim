@@ -1483,21 +1483,26 @@ $("#kvDelay").addEventListener("click",async e=>{
 /* Ticket imprimé par l'appli Star PassPRNT (tablette Android + imprimante TSP143IIIBi en Bluetooth) */
 function printOrder(o){
   const t=new Date(o.created_at);
-  /* Ticket 80 mm : page à 576 px (largeur imprimable) pour que PassPRNT ne réduise pas le texte */
-  const html=`<html><head><meta charset="utf-8"><meta name="viewport" content="width=576,initial-scale=1"></head>
-<body style="margin:0;padding:0 4px;width:568px;font-family:Arial,Helvetica,sans-serif;font-size:32px;line-height:1.25;color:#000">
-<div style="text-align:center;font-size:34px;font-weight:bold">Le Koup'Faim</div>
-<div style="text-align:center;font-size:84px;font-weight:bold;line-height:1.05;margin:4px 0">${o.num}</div>
-<div style="text-align:center;font-size:46px;font-weight:bold;background:#000;color:#fff;padding:6px 0">${o.mode==="delivery"?"LIVRAISON":"À EMPORTER"}</div>
-${o.pre?`<div style="text-align:center;font-size:40px;font-weight:bold;border:4px solid #000;margin-top:8px">PRÉCOMMANDE</div>`:""}
-<div style="margin:10px 0">Pour : <b style="font-size:40px">${esc(o.when_label)}</b><br>Reçue à ${fmtMin(t.getHours()*60+t.getMinutes())}<br><b>${esc(o.name)}</b> · ${esc(o.tel)}${o.address?`<br><b>${esc(o.address)}</b>${o.zone?` (${esc(o.zone)})`:""}`:""}</div>
-<div style="border-top:4px solid #000;margin:8px 0"></div>
-${o.lines.map(l=>`<div style="margin:0 0 14px"><div style="font-size:42px;font-weight:bold">${l.q} × ${esc(l.n)}</div>${l.opts.map(x=>`<div style="padding-left:16px">• ${esc(x)}</div>`).join("")}</div>`).join("")}
-${o.note?`<div style="border:4px solid #000;padding:6px 8px;margin:6px 0;font-size:36px"><b>Remarque :</b> ${esc(o.note)}</div>`:""}
-<div style="border-top:4px solid #000;margin:8px 0"></div>
-<div style="font-size:46px;font-weight:bold">Total ${eur(+o.total)}</div>
-<div style="font-size:40px;font-weight:bold">${o.pay==="cb"?"PAYÉ EN LIGNE":"À ENCAISSER"}</div>
-<div style="height:30px"></div></body></html>`;
+  /* Ticket 80 mm : tailles en vw (% de la largeur du ticket), quelle que soit la largeur utilisée par PassPRNT */
+  const B="border-top:1.2vw solid #000;margin:2vw 0";
+  const html=`<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0 1vw;font-family:Arial,Helvetica,sans-serif;font-size:7.5vw;line-height:1.2;color:#000">
+<div style="text-align:center;font-size:7vw;font-weight:bold">Le Koup'Faim</div>
+<div style="text-align:center;font-size:20vw;font-weight:bold;line-height:1.05">${o.num}</div>
+<div style="text-align:center;font-size:13vw;font-weight:bold;background:#000;color:#fff;padding:1.5vw 0;margin:1vw 0">${o.mode==="delivery"?"LIVRAISON":"À EMPORTER"}</div>
+${o.pre?`<div style="text-align:center;font-size:10vw;font-weight:bold;border:1.2vw solid #000;margin:1vw 0">PRÉCOMMANDE</div>`:""}
+<div style="font-size:8.5vw;font-weight:bold">${esc(o.when_label)}</div>
+<div>Reçue à ${fmtMin(t.getHours()*60+t.getMinutes())}</div>
+<div style="font-weight:bold">${esc(o.name)}</div>
+<div>${esc(o.tel)}</div>
+${o.address?`<div style="font-weight:bold">${esc(o.address)}</div>${o.zone?`<div>${esc(o.zone)}</div>`:""}`:""}
+<div style="${B}"></div>
+${o.lines.map(l=>`<div style="margin:0 0 3vw"><div style="font-size:10vw;font-weight:bold;line-height:1.1">${l.q} × ${esc(l.n)}</div>${l.opts.flatMap(x=>{const m=x.match(/^(Crudités|\+ \w+|Viandes) : (.*)$/); return m&&m[2].includes(", ")?[m[1]+" :",...m[2].split(", ").map(y=>"  "+y)]:[x];}).map(x=>`<div style="padding-left:${x.startsWith("  ")?"9":"3"}vw">${x.startsWith("  ")?"– ":"• "}${esc(x.trim())}</div>`).join("")}</div>`).join("")}
+${o.note?`<div style="border:1.2vw solid #000;padding:1.5vw;margin:2vw 0;font-size:8.5vw"><b>Remarque :</b> ${esc(o.note)}</div>`:""}
+<div style="${B}"></div>
+<div style="font-size:11vw;font-weight:bold">Total ${eur(+o.total)}</div>
+<div style="font-size:9vw;font-weight:bold">${o.pay==="cb"?"PAYÉ EN LIGNE":"À ENCAISSER"}</div>
+<div style="height:8vw"></div></body></html>`;
   const back=location.origin+location.pathname+"?cuisine=1";   /* PassPRNT perd le « # » : on revient par ?cuisine=1 */
   location.href="starpassprnt://v1/print/nopreview?size=3&popup=no&back="+encodeURIComponent(back)+"&html="+encodeURIComponent(html);
 }
@@ -1818,6 +1823,11 @@ addEventListener("hashchange",route);
 addEventListener("storage",e=>{ if(e.key==="kf-delays") renderCart(); });
 /* Filet de sécurité si le temps réel décroche : rechargement toutes les 30 s */
 setInterval(()=>{ if(document.body.classList.contains("kitchen")&&$("#kvLogin").hidden&&sbc) loadKitchen(); },30000);
+/* Écran cuisine : se recharge tout seul quand une nouvelle version du site est publiée */
+let siteTag=null;
+setInterval(async()=>{ if(!document.body.classList.contains("kitchen")) return;
+  try{ const txt=await (await fetch("/",{cache:"no-store"})).text(); let h=0; for(let i=0;i<txt.length;i+=7) h=(h*31+txt.charCodeAt(i))|0; const t=txt.length+":"+h;
+    if(siteTag&&t!==siteTag) location.reload(); siteTag=t; }catch(e){} },120000);
 updateTrackBtn();
 route();
 </script>
