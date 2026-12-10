@@ -2,6 +2,7 @@
 import { computeOrder } from "../../lib/order.js";
 import { json, sb, stripe } from "../../lib/server.js";
 import { sendConfirmation } from "../../lib/mail.js";
+import { quote } from "../../lib/geo.js";
 
 const cents = n => Math.round(n * 100);
 
@@ -9,7 +10,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
   let o;
   try {
     const body = await request.json();
-    o = computeOrder(body);
+    const route = body && body.mode === "delivery" ? await quote(body.address) : null;   // adresse revérifiée ici
+    o = computeOrder(body, route);
     if (o.pay === "cb" && !(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET)) throw new Error("Le paiement en ligne arrive bientôt : choisissez le paiement au retrait ou à la livraison");
   } catch (e) {
     return json({ error: e.message || "Commande invalide" }, 400);

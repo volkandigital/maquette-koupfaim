@@ -296,6 +296,8 @@ label.f{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
 .ztable td:last-child{text-align:right;font-weight:700}
 .zdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:0}
 .zcheck{margin-top:6px}
+.addr{position:relative}.addr-list{position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);margin-top:4px;overflow:hidden}
+.addr-list button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;font:inherit;font-size:14px;cursor:pointer;border-top:1px solid var(--line)}.addr-list button:first-child{border-top:0}.addr-list button:hover{background:var(--cream,#f6f1ea)}.addr-list small{color:var(--muted)}
 .zres{margin-top:12px;padding:12px 14px;border-radius:10px;font-size:14px;display:none}
 .zres.ok{display:block;background:rgba(63,143,77,.12);color:#24602f}
 .zres.ko{display:block;background:rgba(255,122,0,.1);color:var(--flame-d)}
@@ -625,10 +627,10 @@ footer .logo .lw{color:#fff}
     </div>
     <div class="ue-card">
       <h4>Livraison dans le Cambrésis</h4>
-      <p class="mini-note" style="margin:0 0 8px">5 € jusqu'à 5 km, puis +1 € par km · jusqu'à 8 km · sans minimum de commande</p>
+      <p class="mini-note" style="margin:0 0 8px">Distance par la route jusqu'à votre adresse · 5 € jusqu'à 5 km, puis +1 € par km · jusqu'à 8 km · sans minimum de commande</p>
       <table class="ztable" id="ztable"></table>
       <label class="f zcheck">Est-ce qu'on vous livre ?</label>
-      <select class="f-in" id="zSelect"></select>
+      <div class="addr"><input class="f-in" id="zAddr" placeholder="Votre adresse : 12 rue Saint-Georges, Cambrai"><div class="addr-list" id="zList" hidden></div></div>
       <div class="zres" id="zRes"></div>
     </div>
   </div>
@@ -753,13 +755,13 @@ const TACOS_SIZES = [{k:"M",n:"Tacos M",v:1,p:7.00},{k:"L",n:"Tacos L",v:2,p:9.0
 const FRIES_SIDE = [{k:"Moyenne",n:"Frites moyenne",p:3.50},{k:"Grande",n:"Grande frites",p:4.50}];
 const TACOS_MEATS = ["Kebab","Poulet","Steak haché","Merguez","Kefta","Mexicanos","Fricandelle","Tenders","Cordon bleu"];
 
-/* Livraison : 8 km maximum. 5 € jusqu'à 5 km, puis +1 € par km supplémentaire (distance de la commune depuis le restaurant) */
+/* Livraison : 8 km maximum par la route. 5 € jusqu'à 5 km, puis +1 € par km commencé au-delà.
+   La distance est calculée depuis l'adresse exacte du client (services publics IGN), et recalculée par le serveur. */
 const MAX_KM = 8;
 const BASE_KM = 5, BASE_FEE = 5.00, PRICE_PER_KM = 1.00;
-const deliveryFee = km => BASE_FEE + Math.max(0, Math.ceil(km) - BASE_KM) * PRICE_PER_KM;
-const ZONES = Array.from({length:MAX_KM},(_,i)=>({max:i+1, fee:deliveryFee(i+1)}));
-/* Distances indicatives depuis le 16 rue du Général de Gaulle (à remplacer par un vrai calcul d'adresse) */
-const COMMUNES = [["Cambrai",1],["Neuville-Saint-Rémy",2],["Escaudœuvres",3],["Proville",3],["Tilloy-lez-Cambrai",3],["Fontaine-Notre-Dame",4],["Awoingt",5],["Cauroir",5],["Niergnies",5],["Raillencourt-Sainte-Olle",5],["Ramillies",5],["Naves",6],["Sailly-lez-Cambrai",6],["Cantaing-sur-Escaut",6],["Noyelles-sur-Escaut",7],["Rumilly-en-Cambrésis",7],["Thun-l'Évêque",7],["Marcoing",8],["Bourlon",9],["Masnières",9],["Iwuy",10],["Avesnes-les-Aubert",11],["Beauvois-en-Cambrésis",12],["Caudry",16],["Solesmes",19],["Le Cateau-Cambrésis",24],["Douai",25],["Valenciennes",30]];
+const deliveryFee = km => BASE_FEE + Math.max(0, Math.ceil(km - 1e-9) - BASE_KM) * PRICE_PER_KM;
+const RESTO_POS = {lat:50.175323, lon:3.237258};
+const crowKm = ([lon,lat]) => { const r=d=>d*Math.PI/180, a=Math.sin(r(lat-RESTO_POS.lat)/2)**2+Math.cos(r(RESTO_POS.lat))*Math.cos(r(lat))*Math.sin(r(lon-RESTO_POS.lon)/2)**2; return 2*6371*Math.asin(Math.sqrt(a)); };
 const MIN_DELIVERY = 0;   /* pas de minimum de commande */
 /* Réduction pour paiement au retrait / à la livraison (espèces ou CB sur le TPE).
    Une réduction liée au moyen de paiement est autorisée ; un supplément ne l'est pas (art. L112-12 CMF). */
@@ -944,20 +946,53 @@ const slotLabel = s => (s.off===0?"Aujourd'hui":"Demain")+" · "+fmtMin(s.m);
 
 $("#hours").innerHTML=[1,2,3,4,5,6,0].map(d=>`<tr class="${d===dayOf(0)?"today":""}"><td>${DAYS[d]}</td><td>${(HOURS[d]||[]).map(([a,b])=>fmtMin(a)+" – "+fmtMin(b)).join("<br>")||"Fermé"}</td></tr>`).join("");
 
-/* ---------- Zones de livraison ---------- */
-const zoneFor = km => ZONES.findIndex(z=>km<=z.max);
-const communeKm = name => (COMMUNES.find(c=>c[0]===name)||[])[1];
-function zoneText(name){
-  const km=communeKm(name); if(km==null) return null;
-  const z=zoneFor(km);
-  return z<0 ? {ok:false,km,msg:`Désolé, ${name} est à environ ${km} km : on ne livre pas au-delà de ${MAX_KM} km. Vous pouvez commander à emporter.`}
-             : {ok:true,km,z,fee:ZONES[z].fee,msg:`On livre à ${name} (~${km} km) · frais de livraison ${eur(ZONES[z].fee)}`};
+/* ---------- Livraison : adresse exacte ---------- */
+const kmTxt = km => String(km).replace(".",",")+" km";
+function quoteMsg(qr){
+  return qr.ok ? `Livraison possible : ${kmTxt(qr.km)} par la route${qr.approx?" (estimation)":""} · frais de livraison ${eur(qr.fee)}`
+               : `Désolé, cette adresse est à ${kmTxt(qr.km)} : on livre jusqu'à ${MAX_KM} km. Vous pouvez commander à emporter.`;
 }
-const prevMax = i => i?ZONES[i-1].max:0;
-$("#ztable").innerHTML=COMMUNES.filter(c=>c[1]<=MAX_KM).map(([n,km])=>`<tr><td><span class="zdot" style="background:var(--herb)"></span>${esc(n)} · ~${km} km</td><td>${eur(deliveryFee(km))}</td></tr>`).join("")+`<tr><td><span class="zdot" style="background:#ccc"></span>Plus de ${MAX_KM} km</td><td style="color:var(--flame-d)">Pas de livraison</td></tr>`;
-const communeOptions = sel => `<option value="">Choisissez votre commune…</option>`+COMMUNES.map(([n,km])=>`<option ${sel===n?"selected":""}>${esc(n)}</option>`).join("");
-$("#zSelect").innerHTML=communeOptions("");
-$("#zSelect").onchange=e=>{const r=zoneText(e.target.value),el=$("#zRes");if(!r){el.className="zres";return;}el.className="zres "+(r.ok?"ok":"ko");el.textContent=(r.ok?"✅ ":"⛔ ")+r.msg;};
+async function getQuote(label){
+  const r=await fetch("/api/quote?q="+encodeURIComponent(label)); const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error||"Adresse non reconnue"); return d;
+}
+/* Saisie d'adresse avec suggestions (Base Adresse Nationale via la Géoplateforme IGN) */
+function addrBox(input, list, onPick){
+  let t=0, seq=0, items=[];
+  const close=()=>{list.hidden=true;list.innerHTML="";};
+  input.setAttribute("autocomplete","off");
+  input.addEventListener("input",()=>{
+    clearTimeout(t); const q=input.value.trim(); onPick(null, input.value);
+    if(q.length<4) return close();
+    t=setTimeout(async()=>{
+      const my=++seq;
+      try{
+        const d=await fetch(`https://data.geopf.fr/geocodage/search?index=address&autocomplete=1&limit=20&lat=${RESTO_POS.lat}&lon=${RESTO_POS.lon}&q=${encodeURIComponent(q)}`).then(r=>r.json());
+        if(my!==seq) return;
+        items=(d.features||[]).filter(f=>crowKm(f.geometry.coordinates)<=15).map(f=>f.properties).filter(p=>p.type==="housenumber"||p.type==="street").slice(0,6);
+        list.innerHTML=items.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.label)}${p.type==="street"?' <small>· ajoutez le numéro</small>':""}</button>`).join("");
+        list.hidden=!items.length;
+      }catch(e){ close(); }
+    },250);
+  });
+  list.addEventListener("mousedown",e=>e.preventDefault());
+  list.addEventListener("click",e=>{
+    const b=e.target.closest("[data-i]"); if(!b) return; const p=items[+b.dataset.i]; close();
+    if(p.type==="street"){ input.value=p.label; input.focus(); input.setSelectionRange(0,0); toast("Ajoutez votre numéro de rue au début"); onPick(null,input.value); return; }
+    input.value=p.label; onPick(p.label,input.value);
+  });
+  input.addEventListener("blur",()=>setTimeout(close,150));
+}
+$("#ztable").innerHTML=[[`Jusqu'à ${BASE_KM} km`,eur(deliveryFee(BASE_KM))],...Array.from({length:MAX_KM-BASE_KM},(_,i)=>[`${BASE_KM+i} à ${BASE_KM+i+1} km`,eur(deliveryFee(BASE_KM+i+1))])]
+  .map(([a,b])=>`<tr><td><span class="zdot" style="background:var(--herb)"></span>${a}</td><td>${b}</td></tr>`).join("")
+  +`<tr><td><span class="zdot" style="background:#ccc"></span>Plus de ${MAX_KM} km</td><td style="color:var(--flame-d)">Pas de livraison</td></tr>`;
+addrBox($("#zAddr"),$("#zList"),async label=>{
+  const el=$("#zRes"); if(!label){el.className="zres";el.textContent="";return;}
+  el.className="zres"; el.textContent="Calcul de la distance…";
+  try{ const qr=await getQuote(label); el.className="zres "+(qr.ok?"ok":"ko"); el.textContent=(qr.ok?"✅ ":"⛔ ")+quoteMsg(qr);
+       if(!order.addr) { order.addr=qr; order.addrInput=qr.label; } }
+  catch(e){ el.className="zres ko"; el.textContent="⚠️ "+e.message; }
+});
 
 /* ---------- Carte ---------- */
 const slug = s => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-");
@@ -1126,12 +1161,12 @@ $("#reorderBtn").onclick=()=>{
 
 /* ---------- Panier & commande ---------- */
 let step="cart";
-let order={mode:"delivery",slot:"",name:"",tel:"",email:"",commune:"",street:"",note:"",pay:"cb"};
+let order={mode:"delivery",slot:"",name:"",tel:"",email:"",addr:null,addrInput:"",addr2:"",note:"",pay:"cb"};
 const subtotal=()=>cart.reduce((s,l)=>s+(l.u||0)*l.q,0);
 const lineTotal=l=>l.u==null?null:l.u*l.q;
 const pendingNote=()=>cart.some(l=>l.u==null)?`<p class="mini-note">Certains prix sont à confirmer : non comptés dans le total.</p>`:"";
 const count=()=>cart.reduce((s,l)=>s+l.q,0);
-const deliveryInfo=()=>order.mode==="delivery"&&order.commune?zoneText(order.commune):null;
+const deliveryInfo=()=>order.mode==="delivery"&&order.addr?{...order.addr,msg:quoteMsg(order.addr)}:null;
 const fee=()=>{const z=deliveryInfo();return z&&z.ok?z.fee:0;};
 const total=()=>cart.length?subtotal()+fee()+SERVICE_FEE-payDiscount():0;
 
@@ -1175,7 +1210,7 @@ function renderStepCart(){
   }
   $("#dBody").innerHTML=closedNote()+linesHTML();
   $("#dFoot").innerHTML=`${pendingNote()}<div class="totals big"><span>Sous-total</span><span>${eur(subtotal())}</span></div>
-    <p class="mini-note" style="margin:2px 0 8px">+ ${eur(SERVICE_FEE)} de frais de service · 💡 −${eur(PAY_DISCOUNT)} si vous payez ${order.mode==="delivery"?"à la livraison":"au retrait"} (espèces ou carte)${order.mode==="delivery"?" · frais de livraison selon la commune":""}.</p>
+    <p class="mini-note" style="margin:2px 0 8px">+ ${eur(SERVICE_FEE)} de frais de service · 💡 −${eur(PAY_DISCOUNT)} si vous payez ${order.mode==="delivery"?"à la livraison":"au retrait"} (espèces ou carte)${order.mode==="delivery"?" · frais de livraison selon la distance":""}.</p>
     <button class="btn btn-primary full" id="toCheckout">${isOpen()?"Commander":"Précommander"} · ${eur(subtotal())}</button>`;
   $("#toCheckout").onclick=()=>{step="checkout";renderCart();};
 }
@@ -1184,15 +1219,16 @@ function renderStepCheckout(){
   $("#dTitle").textContent=isOpen()?"Finaliser":"Précommander";
   const sl=slots(); if(!order.slot||!sl.some(s=>s.off+"|"+s.m===order.slot)) order.slot=sl.length?sl[0].off+"|"+sl[0].m:"";
   const del=order.mode==="delivery", z=deliveryInfo();
-  const tooLow=del&&subtotal()<MIN_DELIVERY, horsZone=del&&z&&!z.ok, noCommune=del&&!order.commune;
+  const tooLow=del&&subtotal()<MIN_DELIVERY, horsZone=del&&z&&!z.ok, noCommune=del&&!order.addr;
   const asap = s => isOpen() && s.off===0 && s===sl[0];
   $("#dBody").innerHTML=`
     <button class="back" id="back">← Modifier le panier</button>
     ${closedNote()}
     <div class="seg"><button data-mode="collect" class="${!del?"on":""}">🥡 À emporter</button><button data-mode="delivery" class="${del?"on":""}">🛵 Livraison</button></div>
-    ${del?`<label class="f">Commune</label><select class="f-in" id="fCommune">${communeOptions(order.commune)}</select>
-      ${z?`<div class="zinfo ${z.ok?"ok":"ko"}">${z.ok?"✅ ":"⛔ "}${esc(z.msg)}</div>`:""}
-      <label class="f">Rue et numéro</label><input class="f-in" id="fStreet" value="${esc(order.street)}" placeholder="12 rue de Noyon" autocomplete="street-address">`:""}
+    ${del?`<label class="f">Adresse de livraison</label>
+      <div class="addr"><input class="f-in" id="fAddr" value="${esc(order.addrInput)}" placeholder="Numéro, rue et ville : 12 rue Saint-Georges, Cambrai"><div class="addr-list" id="fList" hidden></div></div>
+      <div id="fZone">${z?`<div class="zinfo ${z.ok?"ok":"ko"}">${z.ok?"✅ ":"⛔ "}${esc(z.msg)}</div>`:`<p class="mini-note" style="margin:4px 0 0">Tapez votre adresse puis choisissez-la dans la liste.</p>`}</div>
+      <label class="f">Complément <small style="font-weight:400;color:var(--muted)">· facultatif</small></label><input class="f-in" id="fAddr2" value="${esc(order.addr2)}" placeholder="Bâtiment, étage, digicode…">`:""}
     <label class="f">${del?"Heure de livraison souhaitée":"Heure de retrait"}</label>
     <select class="f-in" id="fSlot">${sl.map(s=>`<option value="${s.off}|${s.m}" ${order.slot===s.off+"|"+s.m?"selected":""}>${asap(s)?"Dès que possible (~"+fmtMin(s.m)+")":slotLabel(s)}</option>`).join("")}</select>
     <label class="f">Prénom</label><input class="f-in" id="fName" value="${esc(order.name)}" placeholder="Votre prénom" autocomplete="given-name">
@@ -1206,17 +1242,31 @@ function renderStepCheckout(){
     </div>`;
   $("#back").onclick=()=>{grab();step="cart";renderCart();};
   $("#dBody").querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{grab();order.mode=b.dataset.mode;renderCart();});
-  const fc=$("#fCommune"); if(fc) fc.onchange=()=>{grab();renderCart();};
+  const fa=$("#fAddr");
+  if(fa) addrBox(fa,$("#fList"),async(label,typed)=>{
+    order.addrInput=typed;
+    if(!label){ if(order.addr){ order.addr=null; $("#fZone").innerHTML=`<p class="mini-note" style="margin:4px 0 0">Choisissez votre adresse dans la liste.</p>`; renderCheckoutFoot(); } return; }
+    $("#fZone").innerHTML=`<p class="mini-note" style="margin:4px 0 0">Calcul de la distance…</p>`;
+    try{ order.addr=await getQuote(label); order.addrInput=order.addr.label; }
+    catch(e){ order.addr=null; toast(e.message); }
+    grab(); renderCart();
+  });
+  $("#dBody").querySelectorAll("input:not([name=pay]):not(#fAddr),select").forEach(el=>el.addEventListener("input",grab));
   $("#dBody").querySelectorAll("input[name=pay]").forEach(r=>r.onchange=()=>{grab();renderCart();});
+  renderCheckoutFoot();
+}
+function renderCheckoutFoot(){
+  const del=order.mode==="delivery", z=deliveryInfo();
+  const tooLow=del&&subtotal()<MIN_DELIVERY, horsZone=del&&z&&!z.ok, noCommune=del&&!order.addr;
   let warn="";
-  if(noCommune) warn="Choisissez votre commune pour la livraison.";
+  if(noCommune) warn="Indiquez votre adresse de livraison et choisissez-la dans la liste.";
   else if(horsZone) warn=`Hors zone : on livre jusqu'à ${MAX_KM} km. Passez en « À emporter ».`;
   else if(tooLow) warn=`Minimum ${eur(MIN_DELIVERY)} de commande pour la livraison.`;
   $("#dFoot").innerHTML=`
     ${pendingNote()}<div class="totals"><span>Sous-total</span><span>${eur(subtotal())}</span></div>
     <div class="totals"><span>Frais de service</span><span>${eur(SERVICE_FEE)}</span></div>
     ${payDiscount()?`<div class="totals discount"><span>Réduction paiement ${del?"à la livraison":"au retrait"}</span><span>−${eur(payDiscount())}</span></div>`:""}
-    ${del?`<div class="totals"><span>Livraison${z&&z.ok?` (~${z.km} km)`:""}</span><span>${z&&z.ok?eur(fee()):"—"}</span></div>`:""}
+    ${del?`<div class="totals"><span>Livraison${z&&z.ok?` (${kmTxt(z.km)})`:""}</span><span>${z&&z.ok?eur(fee()):"—"}</span></div>`:""}
     <div class="totals big"><span>Total</span><span>${eur(total())}</span></div>
     ${warn?`<p class="warn">${warn}</p>`:""}
     <p class="mini-note" style="margin:4px 0 8px">En commandant, vous acceptez nos <a href="#" data-legal="cgv">CGV</a>. Plats préparés à la demande : pas de droit de rétractation.</p>
@@ -1229,7 +1279,7 @@ fetch("/api/config").then(r=>r.json()).then(c=>{CB_ON=!!c.cb; if(!CB_ON&&order.p
 function grab(){
   const v=s=>{const el=$(s);return el?el.value:undefined;};
   order.slot=v("#fSlot")??order.slot; order.name=v("#fName")??order.name; order.tel=v("#fTel")??order.tel; order.email=v("#fEmail")??order.email;
-  order.commune=v("#fCommune")??order.commune; order.street=v("#fStreet")??order.street;
+  order.addr2=v("#fAddr2")??order.addr2;
   order.note=v("#fNote")??order.note;
   const p=document.querySelector("input[name=pay]:checked"); if(p)order.pay=p.value;
 }
@@ -1240,11 +1290,12 @@ async function place(){
   if(!order.name.trim()) return toast("Indiquez votre prénom");
   if(!/^(\+33|0)[1-9](\s?\d{2}){4}$/.test(order.tel.trim())) return toast("Numéro de téléphone invalide");
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(order.email.trim())) return toast("Adresse e-mail invalide");
-  if(del&&order.street.trim().length<4) return toast("Indiquez votre rue et numéro");
+  if(del&&!order.addr) return toast("Choisissez votre adresse dans la liste");
+  if(del&&!order.addr.ok) return toast(`Hors zone : on livre jusqu'à ${MAX_KM} km`);
   if(cart.some(l=>l.u==null)) return toast("Retirez les produits au prix à confirmer");
   if(placing) return;
   const [off,m]=order.slot.split("|").map(Number);
-  const body={mode:order.mode,pay:order.pay,name:order.name,tel:order.tel,email:order.email,commune:order.commune,street:order.street,
+  const body={mode:order.mode,pay:order.pay,name:order.name,tel:order.tel,email:order.email,address:order.addr?order.addr.label:"",addr2:order.addr2,
     note:order.note,when:slotLabel({off,m}),pre:!isOpen(),lines:cart.map(({id,sel,q})=>({id,sel,q}))};
   placing=true; const btn=$("#place"); if(btn){btn.disabled=true;btn.textContent="Envoi en cours…";}
   try{
@@ -1644,7 +1695,7 @@ const LEGAL = {
   <h3>2. Produits et prix</h3><p>Les plats sont décrits sur la carte en ligne. Les prix sont indiqués en euros TTC. Chaque commande passée sur le site comprend des frais de service de ${eur(SERVICE_FEE)}. Une réduction de ${eur(PAY_DISCOUNT)} est accordée sur les commandes payées au retrait ou à la livraison (espèces ou carte bancaire sur le terminal du restaurant). Les frais de service, de livraison et la réduction éventuelle sont affichés avant la validation de la commande. Le restaurant peut modifier ses prix à tout moment ; le prix appliqué est celui affiché au moment de la commande.</p>
   <h3>3. Commande</h3><p>La commande est ferme dès que vous cliquez sur le bouton de validation. Vous recevez par e-mail la confirmation de votre commande (détail, prix, frais, mode de retrait ou de livraison) et pouvez suivre son avancement en ligne. En cas de produit indisponible, le restaurant vous contacte par téléphone.</p>
   <h3>4. Paiement</h3><p>Par carte bancaire en ligne (paiement sécurisé, vos données bancaires ne transitent pas par le restaurant) ou au retrait / à la livraison : espèces ou carte bancaire sur le terminal du restaurant (réduction de ${eur(PAY_DISCOUNT)}).</p>
-  <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, sans minimum de commande. Frais de livraison : ${eur(BASE_FEE)} jusqu'à ${BASE_KM} km du restaurant, puis ${eur(PRICE_PER_KM)} par kilomètre supplémentaire (distances indicatives par commune affichées sur le site). Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence.</p>
+  <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, sans minimum de commande. Frais de livraison : ${eur(BASE_FEE)} jusqu'à ${BASE_KM} km, puis ${eur(PRICE_PER_KM)} par kilomètre commencé au-delà. La distance est celle de l'itinéraire routier le plus court entre le restaurant et l'adresse de livraison, calculée à partir des données publiques de l'IGN ; elle est affichée avant la validation de la commande. Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence.</p>
   <h3>6. Droit de rétractation</h3><p>Conformément à l'article L221-28, 4° du Code de la consommation, le droit de rétractation ne s'applique pas aux plats préparés, qui sont des biens susceptibles de se détériorer rapidement. Pour annuler une commande avant sa préparation, appelez le 03 27 74 12 88.</p>
   <h3>7. Réclamations</h3><p>Pour toute réclamation (erreur, produit manquant), contactez le restaurant au 03 27 74 12 88 ou à fahimnait@gmail.com.</p>
   <h3>8. Médiation de la consommation</h3><p>Les coordonnées du médiateur de la consommation seront indiquées prochainement. En attendant, pour tout litige, contactez le restaurant au 03 27 74 12 88.</p>
