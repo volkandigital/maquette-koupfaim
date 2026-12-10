@@ -594,7 +594,7 @@ footer .logo .lw{color:#fff}
     <div class="ue-chips">
       <div class="ue-chip"><b id="chipFee">7j/7</b><span>11h–14h30 · 18h–23h</span></div>
       <div class="ue-chip"><b id="chipDelay">~20 min</b><span id="chipDelayLbl">Préparation</span></div>
-      <div class="ue-chip"><b>8 km</b><span>Livraison dès 5 €</span></div>
+      <div class="ue-chip"><b>9 km</b><span>Frais selon la distance</span></div>
     </div>
   </div>
   <div class="reorder" id="reorder">
@@ -629,7 +629,7 @@ footer .logo .lw{color:#fff}
     </div>
     <div class="ue-card">
       <h4>Livraison dans le Cambrésis</h4>
-      <p class="mini-note" style="margin:0 0 8px">Distance par la route jusqu'à votre adresse · 5 € jusqu'à 5 km, puis +1 € par km · jusqu'à 8 km · sans minimum de commande</p>
+      <p class="mini-note" style="margin:0 0 8px">Livraison jusqu'à 9 km autour du restaurant. Les frais dépendent de votre distance par la route (5 € à 8 € maximum) et s'affichent avant de commander. Sans minimum de commande.</p>
       <table class="ztable" id="ztable"></table>
       <label class="f zcheck">Est-ce qu'on vous livre ?</label>
       <div class="addr"><input class="f-in" id="zAddr" placeholder="Votre adresse : 12 rue Saint-Georges, Cambrai"><div class="addr-list" id="zList" hidden></div></div>
@@ -764,9 +764,9 @@ const TACOS_MEATS = ["Kebab","Poulet","Steak haché","Merguez","Kefta","Mexicano
 
 /* Livraison : 8 km maximum par la route. 5 € jusqu'à 5 km, puis +1 € par km commencé au-delà.
    La distance est calculée depuis l'adresse exacte du client (services publics IGN), et recalculée par le serveur. */
-const MAX_KM = 8;
-const BASE_KM = 5, BASE_FEE = 5.00, PRICE_PER_KM = 1.00;
-const deliveryFee = km => BASE_FEE + Math.max(0, Math.ceil(km - 1e-9) - BASE_KM) * PRICE_PER_KM;
+const MAX_KM = 9;
+const BASE_KM = 5, BASE_FEE = 5.00, PRICE_PER_KM = 1.00, MAX_FEE = 8.00;
+const deliveryFee = km => Math.min(MAX_FEE, BASE_FEE + Math.max(0, Math.ceil(km - 1e-9) - BASE_KM) * PRICE_PER_KM);
 const RESTO_POS = {lat:50.175323, lon:3.237258};
 const crowKm = ([lon,lat]) => { const r=d=>d*Math.PI/180, a=Math.sin(r(lat-RESTO_POS.lat)/2)**2+Math.cos(r(RESTO_POS.lat))*Math.cos(r(lat))*Math.sin(r(lon-RESTO_POS.lon)/2)**2; return 2*6371*Math.asin(Math.sqrt(a)); };
 const MIN_DELIVERY = 0;   /* pas de minimum de commande */
@@ -990,8 +990,12 @@ function addrBox(input, list, onPick){
   });
   input.addEventListener("blur",()=>setTimeout(close,150));
 }
-$("#ztable").innerHTML=[[`Jusqu'à ${BASE_KM} km`,eur(deliveryFee(BASE_KM))],...Array.from({length:MAX_KM-BASE_KM},(_,i)=>[`${BASE_KM+i} à ${BASE_KM+i+1} km`,eur(deliveryFee(BASE_KM+i+1))])]
-  .map(([a,b])=>`<tr><td><span class="zdot" style="background:var(--herb)"></span>${a}</td><td>${b}</td></tr>`).join("")
+$("#ztable").innerHTML=(()=>{
+  const bands=[]; let from=0;
+  for(let k=BASE_KM;k<=MAX_KM;k++){ const f=deliveryFee(k), last=bands[bands.length-1];
+    if(last&&last.f===f) last.to=k; else bands.push({from:k===BASE_KM?0:k-1,to:k,f}); }
+  return bands.map(b=>[b.from?`${b.from} à ${b.to} km`:`Jusqu'à ${b.to} km`,eur(b.f)+(b.f===MAX_FEE?" (max)":"")]);
+})().map(([z,f])=>`<tr><td><span class="zdot" style="background:var(--herb)"></span>${z}</td><td>${f}</td></tr>`).join("")
   +`<tr><td><span class="zdot" style="background:#ccc"></span>Plus de ${MAX_KM} km</td><td style="color:var(--flame-d)">Pas de livraison</td></tr>`;
 addrBox($("#zAddr"),$("#zList"),async label=>{
   const el=$("#zRes"); if(!label){el.className="zres";el.textContent="";return;}
@@ -1751,7 +1755,7 @@ const LEGAL = {
   <h3>2. Produits et prix</h3><p>Les plats sont décrits sur la carte en ligne. Les prix sont indiqués en euros TTC. Chaque commande passée sur le site comprend des frais de service de ${eur(SERVICE_FEE)}. Une réduction de ${eur(PAY_DISCOUNT)} est accordée sur les commandes payées au retrait ou à la livraison (espèces ou carte bancaire sur le terminal du restaurant). Les frais de service, de livraison et la réduction éventuelle sont affichés avant la validation de la commande. Le restaurant peut modifier ses prix à tout moment ; le prix appliqué est celui affiché au moment de la commande.</p>
   <h3>3. Commande</h3><p>La commande est ferme dès que vous cliquez sur le bouton de validation. Vous recevez par e-mail la confirmation de votre commande (détail, prix, frais, mode de retrait ou de livraison) et pouvez suivre son avancement en ligne. En cas de produit indisponible, le restaurant vous contacte par téléphone.</p>
   <h3>4. Paiement</h3><p>Par carte bancaire en ligne (paiement sécurisé, vos données bancaires ne transitent pas par le restaurant) ou au retrait / à la livraison : espèces ou carte bancaire sur le terminal du restaurant (réduction de ${eur(PAY_DISCOUNT)}).</p>
-  <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, sans minimum de commande. Frais de livraison : ${eur(BASE_FEE)} jusqu'à ${BASE_KM} km, puis ${eur(PRICE_PER_KM)} par kilomètre commencé au-delà. La distance est celle de l'itinéraire routier le plus court entre le restaurant et l'adresse de livraison, calculée à partir des données publiques de l'IGN ; elle est affichée avant la validation de la commande. Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence. Le paiement au retrait ou à la livraison est limité à 2 commandes en cours par client. Une commande non honorée (client absent, coordonnées fausses) peut entraîner l'obligation de payer en ligne les commandes suivantes.</p>
+  <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, sans minimum de commande. Frais de livraison : ${eur(BASE_FEE)} jusqu'à ${BASE_KM} km, puis ${eur(PRICE_PER_KM)} par kilomètre commencé au-delà, dans la limite de ${eur(MAX_FEE)}. La distance est celle de l'itinéraire routier le plus court entre le restaurant et l'adresse de livraison, calculée à partir des données publiques de l'IGN ; elle est affichée avant la validation de la commande. Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence. Le paiement au retrait ou à la livraison est limité à 2 commandes en cours par client. Une commande non honorée (client absent, coordonnées fausses) peut entraîner l'obligation de payer en ligne les commandes suivantes.</p>
   <h3>6. Droit de rétractation</h3><p>Conformément à l'article L221-28, 4° du Code de la consommation, le droit de rétractation ne s'applique pas aux plats préparés, qui sont des biens susceptibles de se détériorer rapidement. Pour annuler une commande avant sa préparation, appelez le 03 27 74 12 88.</p>
   <h3>7. Réclamations</h3><p>Pour toute réclamation (erreur, produit manquant), contactez le restaurant au 03 27 74 12 88 ou à fahimnait@gmail.com.</p>
   <h3>8. Médiation de la consommation</h3><p>Les coordonnées du médiateur de la consommation seront indiquées prochainement. En attendant, pour tout litige, contactez le restaurant au 03 27 74 12 88.</p>

@@ -7,7 +7,7 @@ const a = html.indexOf("const SAUCES = ["), b = html.indexOf("\n];", html.indexO
 if (a < 0 || b < 0) throw new Error("Bloc carte introuvable dans index.html");
 const code = html.slice(a, b + 3) + `
 ;__out = {SAUCES,CRUDITES,NO_CRUD,CHEESES,MAX_CHEESE,MAX_DRINKS,MAX_DESSERTS,MEAT_SUP,MAX_SAUCES,MAX_XMEAT,DRINKS,SUP,TACOS_SIZES,FRIES_SIDE,TACOS_MEATS,
- MAX_KM,BASE_KM,BASE_FEE,PRICE_PER_KM,MIN_DELIVERY,SERVICE_FEE,PAY_DISCOUNT,
+ MAX_KM,BASE_KM,BASE_FEE,PRICE_PER_KM,MAX_FEE,MIN_DELIVERY,SERVICE_FEE,PAY_DISCOUNT,
  ITEMS: MENU.flatMap(c=>c.items).map(({id,n,p,s,fr,x,sup,ch,kid,kidMenu,tacos,unit})=>({id,n,p,s,fr,x,sup,ch,kid,kidMenu,tacos,unit}))};`;
 const ctx = { LS: { get: (k, d) => d, set() {} }, __out: null, cart: [], order: {} };
 vm.runInNewContext(code, ctx);
