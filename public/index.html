@@ -1481,6 +1481,14 @@ $("#kvDelay").addEventListener("click",async e=>{
   if(error) toast("Délai non enregistré : "+error.message);
 });
 /* Ticket imprimé par l'appli Star PassPRNT (tablette Android + imprimante TSP143IIIBi en Bluetooth) */
+/* Prix d'une option de ligne (suppléments), retrouvé à partir de son libellé */
+function optItems(list){ return list.split(", ").map(x=>{const m=x.match(/^(\d+) × (.*)$/); return m?{n:+m[1],k:m[2]}:{n:1,k:x};}); }
+function optPrice(opt){
+  const m=opt.match(/^\+ (Sauce|Fromage|Viande|Boisson|Dessert) : (.*)$/);
+  if(!m){ const f=FRIES_SIDE.find(f=>opt==="+ "+f.n); return f?f.p:0; }
+  const unit={Sauce:()=>SUP.sauce,Fromage:()=>SUP.fromage,Viande:k=>MEAT_SUP[k]||0,Boisson:k=>k==="Eau"?SUP.eau:SUP.canette,Dessert:k=>dessertPrice(k)}[m[1]];
+  return optItems(m[2]).reduce((a,{n,k})=>a+unit(k)*n,0);
+}
 function printOrder(o){
   const t=new Date(o.created_at);
   /* Ticket 80 mm : tailles en vw (% de la largeur du ticket), quelle que soit la largeur utilisée par PassPRNT */
@@ -1497,7 +1505,19 @@ ${o.pre?`<div style="text-align:center;font-size:10vw;font-weight:bold;border:1.
 <div>${esc(o.tel)}</div>
 ${o.address?`<div style="font-weight:bold">${esc(o.address)}</div>${o.zone?`<div>${esc(o.zone)}</div>`:""}`:""}
 <div style="${B}"></div>
-${o.lines.map(l=>`<div style="margin:0 0 3vw"><div style="font-size:10vw;font-weight:bold;line-height:1.1">${l.q} × ${esc(l.n)}</div>${l.opts.flatMap(x=>{const m=x.match(/^(Crudités|\+ \w+|Viandes) : (.*)$/); return m&&m[2].includes(", ")?[m[1]+" :",...m[2].split(", ").map(y=>"  "+y)]:[x];}).map(x=>`<div style="padding-left:${x.startsWith("  ")?"9":"3"}vw">${x.startsWith("  ")?"– ":"• "}${esc(x.trim())}</div>`).join("")}</div>`).join("")}
+${o.lines.map(l=>{
+  const R=(a,b,st="")=>`<div style="display:flex;justify-content:space-between;gap:2vw;${st}"><span style="flex:1;min-width:0">${a}</span><span style="white-space:nowrap">${b}</span></div>`;
+  const sup=l.opts.reduce((a,x)=>a+optPrice(x),0), base=Math.max(0,+l.u-sup);
+  const rows=l.opts.map(x=>{
+    const m=x.match(/^(Crudités|\+ \w+|Viandes) : (.*)$/), p=optPrice(x), isSup=x.startsWith("+");
+    if(m&&m[2].includes(", ")){
+      const unit=isSup?optItems(m[2]).map(({n,k})=>({n,k,p:optPrice(m[1]+" : "+(n>1?n+" × ":"")+k)})):null;
+      return `<div style="padding-left:7vw;text-indent:-4vw">• ${esc(m[1])} :</div>`+m[2].split(", ").map((y,ix)=>R(`<span style="display:block;padding-left:12vw;text-indent:-4vw">– ${esc(y)}</span>`,unit?"+"+eur(unit[ix].p):"")).join("");
+    }
+    return R(`<span style="display:block;padding-left:7vw;text-indent:-4vw">• ${esc(x)}</span>`,isSup&&p?"+"+eur(p):"");
+  }).join("");
+  return `<div style="margin:0 0 3vw">${R(`<b style="font-size:10vw;line-height:1.1">${l.q} × ${esc(l.n)}</b>`,`<b>${eur(base)}</b>`)}${rows}${sup||l.q>1?R("",`<b>= ${eur(l.u*l.q)}</b>`,"border-top:0.6vw dashed #000;margin-top:1vw"):""}</div>`;
+}).join("")}
 ${o.note?`<div style="border:1.2vw solid #000;padding:1.5vw;margin:2vw 0;font-size:8.5vw"><b>Remarque :</b> ${esc(o.note)}</div>`:""}
 <div style="${B}"></div>
 <div style="font-size:11vw;font-weight:bold">Total ${eur(+o.total)}</div>
@@ -1520,7 +1540,7 @@ function renderKitchen(){
       return `<div class="kcard ${flashNew.has(o.id)?"new":""}">
         <div class="kc-top"><span class="kc-num">${o.num}</span><span class="kc-mode ${o.mode==="delivery"?"del":""}">${o.mode==="delivery"?"🛵 Livraison":"🥡 À emporter"}</span></div>
         <div class="kc-meta">${o.pre?"<b style='color:var(--mustard)'>PRÉCOMMANDE</b> · ":""}Pour <b>${esc(o.when_label)}</b> · reçue à ${fmtMin(d.getHours()*60+d.getMinutes())}<br>${esc(o.name)} · <a href="tel:${esc(o.tel.replace(/\s/g,""))}" style="color:inherit">${esc(o.tel)}</a>${o.address?`<br>📍 ${esc(o.address)} · ${esc(o.zone)}`:""}<br>Paiement : ${o.pay==="cb"?"CB en ligne (payé)":`<b style='color:#fff'>à encaisser : ${eur(+o.total)}</b>`}</div>
-        <ul>${o.lines.map(l=>`<li><b>${l.q} × ${esc(l.n)}</b>${l.opts.length?`<small>${esc(l.opts.join(" · "))}</small>`:""}</li>`).join("")}</ul>
+        <ul>${o.lines.map(l=>`<li><b>${l.q} × ${esc(l.n)}</b> <span style="opacity:.75">· ${eur(l.u*l.q)}</span>${l.opts.length?`<small>${esc(l.opts.join(" · "))}</small>`:""}</li>`).join("")}</ul>
         ${o.note?`<div class="kc-note">📝 ${esc(o.note)}</div>`:""}
         <div class="kc-act">${nx?`<button data-adv="${o.id}" data-to="${nx}">${lbl}</button>`:""}<button class="sec" data-print="${o.id}" title="Imprimer le ticket">🖨</button>${o.pay==="boutique"?`<button class="sec" data-fake="${o.id}" title="Fausse commande : annule et oblige ce client à payer en ligne">🚫</button>`:""}<button class="sec" data-adv="${o.id}" data-to="terminee" title="Clôturer">✕</button></div>
       </div>`;}).join(""):`<div class="kv-empty">Aucune commande</div>`}</div>`;
