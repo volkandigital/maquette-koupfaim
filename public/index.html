@@ -348,6 +348,8 @@ label.f{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
 
 /* ---------- Écran cuisine ---------- */
 [hidden]{display:none!important}
+#tsBox{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999}
+.kcard .kc-act button.arm{background:#c0392b;color:#fff;flex:2}
 .kv-login{max-width:360px;margin:40px auto;display:grid;gap:10px;background:#2a2a2d;padding:22px;border-radius:14px}.kv-login h2{color:#fff;font-size:18px;margin:0 0 4px}
 .kv{display:none;min-height:100vh;background:#1c1c1e;color:var(--cream)}
 body.kitchen .site{display:none}
@@ -1271,11 +1273,11 @@ function renderCheckoutFoot(){
     ${warn?`<p class="warn">${warn}</p>`:""}
     <p class="mini-note" style="margin:4px 0 8px">En commandant, vous acceptez nos <a href="#" data-legal="cgv">CGV</a>. Plats préparés à la demande : pas de droit de rétractation.</p>
     <button class="btn btn-primary full" id="place" ${warn?"disabled":""}>${order.pay==="cb"?"Commander et payer":"Commander avec obligation de paiement"} · ${eur(total())}</button>`;
-  $("#place").onclick=place;
+  $("#place").onclick=place; ensureTs();
 }
 /* Paiement en ligne activé seulement quand Stripe est configuré côté serveur */
 let CB_ON=false;
-fetch("/api/config").then(r=>r.json()).then(c=>{CB_ON=!!c.cb; if(!CB_ON&&order.pay==="cb") order.pay="boutique"; renderCart();}).catch(()=>{ if(order.pay==="cb") order.pay="boutique"; });
+fetch("/api/config").then(r=>r.json()).then(c=>{CB_ON=!!c.cb; TS_KEY=c.ts||""; if(!CB_ON&&order.pay==="cb") order.pay="boutique"; renderCart();}).catch(()=>{ if(order.pay==="cb") order.pay="boutique"; });
 function grab(){
   const v=s=>{const el=$(s);return el?el.value:undefined;};
   order.slot=v("#fSlot")??order.slot; order.name=v("#fName")??order.name; order.tel=v("#fTel")??order.tel; order.email=v("#fEmail")??order.email;
@@ -1283,24 +1285,51 @@ function grab(){
   order.note=v("#fNote")??order.note;
   const p=document.querySelector("input[name=pay]:checked"); if(p)order.pay=p.value;
 }
+/* Téléphone français : même contrôle que le serveur */
+function normTel(v){
+  let d=String(v||"").replace(/[\s.\-()]/g,"");
+  if(d.startsWith("+33")) d="0"+d.slice(3); else if(d.startsWith("0033")) d="0"+d.slice(4);
+  if(!/^0[1-9]\d{8}$/.test(d)) return "";
+  const r=d.slice(2); if(/^(\d)\1{7}$/.test(r)||["12345678","23456789","87654321","98765432","01234567"].includes(r)) return "";
+  return d.replace(/(\d{2})(?=\d)/g,"$1 ");
+}
+/* Anti-robots Cloudflare Turnstile : invisible, ne s'affiche que si Cloudflare a un doute */
+let TS_KEY="", tsId=null, tsWait=null;
+function ensureTs(){
+  if(!TS_KEY||tsId!==null) return; tsId=false;
+  const box=document.createElement("div"); box.id="tsBox"; document.body.appendChild(box);
+  window.onTsLoad=()=>{ tsId=turnstile.render(box,{sitekey:TS_KEY,appearance:"interaction-only",language:"fr","refresh-expired":"auto",
+    callback:()=>{ if(tsWait){tsWait();tsWait=null;} }}); };
+  const sc=document.createElement("script"); sc.src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTsLoad&render=explicit"; sc.async=true; document.head.appendChild(sc);
+}
+async function tsToken(){
+  if(!TS_KEY) return "";
+  ensureTs();
+  const get=()=>(window.turnstile&&tsId)?turnstile.getResponse(tsId)||"":"";
+  if(!get()) await new Promise(r=>{ tsWait=r; setTimeout(r,15000); });
+  return get();
+}
+function tsReset(){ try{ if(window.turnstile&&tsId) turnstile.reset(tsId); }catch(e){} }
 let placing=false;
 async function place(){
   grab();
   const del=order.mode==="delivery";
   if(!order.name.trim()) return toast("Indiquez votre prénom");
-  if(!/^(\+33|0)[1-9](\s?\d{2}){4}$/.test(order.tel.trim())) return toast("Numéro de téléphone invalide");
+  const tel=normTel(order.tel); if(!tel) return toast("Numéro de téléphone invalide : 10 chiffres, ex. 06 12 34 56 78");
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(order.email.trim())) return toast("Adresse e-mail invalide");
   if(del&&!order.addr) return toast("Choisissez votre adresse dans la liste");
   if(del&&!order.addr.ok) return toast(`Hors zone : on livre jusqu'à ${MAX_KM} km`);
   if(cart.some(l=>l.u==null)) return toast("Retirez les produits au prix à confirmer");
   if(placing) return;
   const [off,m]=order.slot.split("|").map(Number);
-  const body={mode:order.mode,pay:order.pay,name:order.name,tel:order.tel,email:order.email,address:order.addr?order.addr.label:"",addr2:order.addr2,
+  const body={mode:order.mode,pay:order.pay,name:order.name,tel,email:order.email,address:order.addr?order.addr.label:"",addr2:order.addr2,
     note:order.note,when:slotLabel({off,m}),pre:!isOpen(),lines:cart.map(({id,sel,q})=>({id,sel,q}))};
   placing=true; const btn=$("#place"); if(btn){btn.disabled=true;btn.textContent="Envoi en cours…";}
   try{
+    body.ts=await tsToken();
     const r=await fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
     const d=await r.json().catch(()=>({}));
+    tsReset();
     if(!r.ok) throw new Error(d.error||"Commande impossible pour le moment");
     LS.set("kf-last6",cart.map(({id,n,e,opts,q,u,sel})=>({id,n,e,opts,q,u,sel})));
     if(d.url){ LS.set("kf-pay",d.token); location.href=d.url; return; }   /* paiement Stripe : le panier est vidé au retour */
@@ -1446,12 +1475,19 @@ function renderKitchen(){
         <div class="kc-meta">${o.pre?"<b style='color:var(--mustard)'>PRÉCOMMANDE</b> · ":""}Pour <b>${esc(o.when_label)}</b> · reçue à ${fmtMin(d.getHours()*60+d.getMinutes())}<br>${esc(o.name)} · <a href="tel:${esc(o.tel.replace(/\s/g,""))}" style="color:inherit">${esc(o.tel)}</a>${o.address?`<br>📍 ${esc(o.address)} · ${esc(o.zone)}`:""}<br>Paiement : ${o.pay==="cb"?"CB en ligne (payé)":`<b style='color:#fff'>à encaisser : ${eur(+o.total)}</b>`}</div>
         <ul>${o.lines.map(l=>`<li><b>${l.q} × ${esc(l.n)}</b>${l.opts.length?`<small>${esc(l.opts.join(" · "))}</small>`:""}</li>`).join("")}</ul>
         ${o.note?`<div class="kc-note">📝 ${esc(o.note)}</div>`:""}
-        <div class="kc-act">${nx?`<button data-adv="${o.id}" data-to="${nx}">${lbl}</button>`:""}<button class="sec" data-print="${o.id}" title="Imprimer le ticket">🖨</button><button class="sec" data-adv="${o.id}" data-to="terminee" title="Clôturer">✕</button></div>
+        <div class="kc-act">${nx?`<button data-adv="${o.id}" data-to="${nx}">${lbl}</button>`:""}<button class="sec" data-print="${o.id}" title="Imprimer le ticket">🖨</button>${o.pay==="boutique"?`<button class="sec" data-fake="${o.id}" title="Fausse commande : annule et oblige ce client à payer en ligne">🚫</button>`:""}<button class="sec" data-adv="${o.id}" data-to="terminee" title="Clôturer">✕</button></div>
       </div>`;}).join(""):`<div class="kv-empty">Aucune commande</div>`}</div>`;
   }).join("");
 }
 $("#kvCols").addEventListener("click",async e=>{
   const pb=e.target.closest("[data-print]"); if(pb){ const o=kOrders.find(x=>x.id===pb.dataset.print); if(o) printOrder(o); return; }
+  const fb=e.target.closest("[data-fake]"); if(fb){
+    if(!fb.classList.contains("arm")){ fb.classList.add("arm"); fb.textContent="Fausse ? Confirmer"; setTimeout(()=>{ if(fb.isConnected){fb.classList.remove("arm");fb.textContent="🚫";} },5000); return; }
+    fb.disabled=true;
+    const c=await getSb(), {error}=await c.rpc("report_fake",{p_order:fb.dataset.fake});
+    if(error){ toast("Erreur : "+error.message); fb.disabled=false; return; }
+    toast("Commande annulée : ce client devra payer en ligne"); loadKitchen(); return;
+  }
   const b=e.target.closest("[data-adv]"); if(!b) return;
   const o=kOrders.find(x=>x.id===b.dataset.adv); if(!o) return;
   b.disabled=true; flashNew.delete(o.id);
@@ -1695,7 +1731,7 @@ const LEGAL = {
   <h3>2. Produits et prix</h3><p>Les plats sont décrits sur la carte en ligne. Les prix sont indiqués en euros TTC. Chaque commande passée sur le site comprend des frais de service de ${eur(SERVICE_FEE)}. Une réduction de ${eur(PAY_DISCOUNT)} est accordée sur les commandes payées au retrait ou à la livraison (espèces ou carte bancaire sur le terminal du restaurant). Les frais de service, de livraison et la réduction éventuelle sont affichés avant la validation de la commande. Le restaurant peut modifier ses prix à tout moment ; le prix appliqué est celui affiché au moment de la commande.</p>
   <h3>3. Commande</h3><p>La commande est ferme dès que vous cliquez sur le bouton de validation. Vous recevez par e-mail la confirmation de votre commande (détail, prix, frais, mode de retrait ou de livraison) et pouvez suivre son avancement en ligne. En cas de produit indisponible, le restaurant vous contacte par téléphone.</p>
   <h3>4. Paiement</h3><p>Par carte bancaire en ligne (paiement sécurisé, vos données bancaires ne transitent pas par le restaurant) ou au retrait / à la livraison : espèces ou carte bancaire sur le terminal du restaurant (réduction de ${eur(PAY_DISCOUNT)}).</p>
-  <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, sans minimum de commande. Frais de livraison : ${eur(BASE_FEE)} jusqu'à ${BASE_KM} km, puis ${eur(PRICE_PER_KM)} par kilomètre commencé au-delà. La distance est celle de l'itinéraire routier le plus court entre le restaurant et l'adresse de livraison, calculée à partir des données publiques de l'IGN ; elle est affichée avant la validation de la commande. Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence.</p>
+  <h3>5. Retrait et livraison</h3><p>Retrait au 16 rue du Général de Gaulle à Cambrai. Livraison dans un rayon de ${MAX_KM} km, sans minimum de commande. Frais de livraison : ${eur(BASE_FEE)} jusqu'à ${BASE_KM} km, puis ${eur(PRICE_PER_KM)} par kilomètre commencé au-delà. La distance est celle de l'itinéraire routier le plus court entre le restaurant et l'adresse de livraison, calculée à partir des données publiques de l'IGN ; elle est affichée avant la validation de la commande. Les délais affichés (en moyenne ${delayText("collect")} à emporter, ${delayText("delivery")} en livraison) sont indicatifs et peuvent être allongés aux heures d'affluence. Le paiement au retrait ou à la livraison est limité à 2 commandes en cours par client. Une commande non honorée (client absent, coordonnées fausses) peut entraîner l'obligation de payer en ligne les commandes suivantes.</p>
   <h3>6. Droit de rétractation</h3><p>Conformément à l'article L221-28, 4° du Code de la consommation, le droit de rétractation ne s'applique pas aux plats préparés, qui sont des biens susceptibles de se détériorer rapidement. Pour annuler une commande avant sa préparation, appelez le 03 27 74 12 88.</p>
   <h3>7. Réclamations</h3><p>Pour toute réclamation (erreur, produit manquant), contactez le restaurant au 03 27 74 12 88 ou à fahimnait@gmail.com.</p>
   <h3>8. Médiation de la consommation</h3><p>Les coordonnées du médiateur de la consommation seront indiquées prochainement. En attendant, pour tout litige, contactez le restaurant au 03 27 74 12 88.</p>
@@ -1706,6 +1742,7 @@ const LEGAL = {
   <h3>Données collectées</h3><p>Prénom, téléphone, e-mail et, pour la livraison, adresse. Elles servent uniquement à préparer, livrer et suivre votre commande, et à vous joindre en cas de besoin. Elles ne sont jamais vendues ni utilisées pour de la publicité sans votre accord.</p>
   <h3>Durée de conservation</h3><p>3 ans après la dernière commande, puis suppression.</p>
   <h3>Prestataires</h3><p>Hébergement du site : Cloudflare. Base de données des commandes : Supabase (serveurs situés dans l'Union européenne). Paiement en ligne : Stripe Payments Europe (Irlande). E-mails de confirmation : Resend. Ces prestataires traitent vos données uniquement pour notre compte.</p>
+  <h3>Lutte contre les fausses commandes</h3><p>Pour protéger le restaurant des commandes fictives, nous conservons une empreinte non réversible de votre adresse IP avec la commande et utilisons le contrôle anti-robot Cloudflare Turnstile. Le téléphone et l'e-mail d'une commande fictive peuvent être enregistrés pour exiger ensuite le paiement en ligne (intérêt légitime). Pour contester, contactez le restaurant.</p>
   <h3>Paiement</h3><p>Le paiement en ligne est traité par Stripe. Le restaurant n'a jamais accès à vos numéros de carte.</p>
   <h3>Stockage sur votre appareil</h3><p>Le site garde votre panier et votre dernière commande dans votre navigateur pour pouvoir la recommander. Aucun cookie publicitaire ni de mesure d'audience n'est utilisé.</p>
   <h3>Vos droits</h3><p>Vous pouvez demander l'accès, la rectification ou la suppression de vos données à fahimnait@gmail.com. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).</p>`,

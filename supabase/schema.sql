@@ -94,3 +94,50 @@ end $$;
 drop trigger if exists on_kitchen_user on auth.users;
 create trigger on_kitchen_user after insert on auth.users for each row execute function public.add_kitchen_staff();
 revoke all on function public.add_kitchen_staff() from public, anon, authenticated;
+
+-- Anti fausses commandes : clients bloqués, IP pseudonymisée, contrôles serveur
+alter table public.orders add column if not exists ip text not null default '';
+create index if not exists orders_tel_idx on public.orders (tel);
+create index if not exists orders_ip_idx on public.orders (ip);
+
+create table if not exists public.blocked (
+  id         uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  tel        text not null default '',
+  email      text not null default '',
+  num        text not null default '',
+  reason     text not null default 'fausse commande'
+);
+alter table public.blocked enable row level security;
+drop policy if exists "cuisine lit" on public.blocked;
+create policy "cuisine lit" on public.blocked for select to authenticated using (public.is_staff());
+grant select on public.blocked to authenticated;
+grant all on public.blocked to service_role;
+
+-- Contrôle appelé par le serveur avant chaque commande
+create or replace function public.order_guard(p_tel text, p_email text, p_ip text) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'blocked', exists (select 1 from blocked b where (b.tel <> '' and b.tel = p_tel) or (b.email <> '' and b.email = lower(p_email))),
+    'active', (select count(*) from orders o where o.pay = 'boutique' and o.status in ('recue','preparation','prete','livraison')
+                 and o.created_at > now() - interval '4 hours'
+                 and (o.tel = p_tel or lower(o.email) = lower(p_email) or (p_ip <> '' and o.ip = p_ip))),
+    'recent', (select count(*) from orders o where p_ip <> '' and o.ip = p_ip and o.created_at > now() - interval '1 hour')
+  );
+$$;
+revoke all on function public.order_guard(text, text, text) from public, anon, authenticated;
+grant execute on function public.order_guard(text, text, text) to service_role;
+
+-- Bouton « Fausse commande » de l'écran cuisine : annule et bloque le téléphone + l'e-mail
+create or replace function public.report_fake(p_order uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare o public.orders;
+begin
+  if not public.is_staff() then raise exception 'Accès refusé'; end if;
+  select * into o from public.orders where id = p_order;
+  if not found then raise exception 'Commande introuvable'; end if;
+  insert into public.blocked (tel, email, num) values (o.tel, lower(o.email), o.num);
+  update public.orders set status = 'annulee' where id = p_order;
+end $$;
+revoke all on function public.report_fake(uuid) from public, anon;
+grant execute on function public.report_fake(uuid) to authenticated;

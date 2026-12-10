@@ -3,16 +3,20 @@ import { computeOrder } from "../../lib/order.js";
 import { json, sb, stripe } from "../../lib/server.js";
 import { sendConfirmation } from "../../lib/mail.js";
 import { quote } from "../../lib/geo.js";
+import { ipHash, checkTurnstile, checkLimits } from "../../lib/guard.js";
 
 const cents = n => Math.round(n * 100);
 
 export async function onRequestPost({ request, env, waitUntil }) {
-  let o;
+  let o, ip = "";
   try {
     const body = await request.json();
+    await checkTurnstile(env, request, body && body.ts);
     const route = body && body.mode === "delivery" ? await quote(body.address) : null;   // adresse revérifiée ici
     o = computeOrder(body, route);
     if (o.pay === "cb" && !(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET)) throw new Error("Le paiement en ligne arrive bientôt : choisissez le paiement au retrait ou à la livraison");
+    ip = await ipHash(request);
+    await checkLimits(env, o, ip);
   } catch (e) {
     return json({ error: e.message || "Commande invalide" }, 400);
   }
@@ -22,7 +26,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     for (let i = 0; i < 5 && !row; i++) {
       const num = "KF-" + (1000 + Math.floor(Math.random() * 9000));
       try {
-        [row] = await sb(env, "orders", { method: "POST", body: JSON.stringify({ ...o, num, status: o.pay === "cb" ? "attente_paiement" : "recue" }) });
+        [row] = await sb(env, "orders", { method: "POST", body: JSON.stringify({ ...o, ip, num, status: o.pay === "cb" ? "attente_paiement" : "recue" }) });
       } catch (e) { if (e.code !== "23505") throw e; }
     }
     if (!row) throw new Error("Numéro de commande indisponible, réessayez");
