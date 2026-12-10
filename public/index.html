@@ -703,7 +703,12 @@ footer .logo .lw{color:#fff}
 const K="#262628", BR="#f6c98a", BRD="#e09a45", MT="#a4552a", MTD="#7a3b18", LT="#6fae4f", TO="#e8431b", CH="#FFB23F", WH="#ffffff", OR="#FF7A00";
 const S=`stroke="${K}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"`;
 /* Photos des plats (photos du restaurant, reprises de sa page Uber Eats) */
-const PHOTO = {"sw-kebab": "sandwich-kebab", "sw-mex": "sandwich-mexicanos", "sw-poulet": "sandwich-poulet", "sw-steak": "sandwich-steak", "sw-merguez": "sandwich-merguez", "sw-agneau": "sandwich-agneau", "sw-boeuf": "sandwich-agneau", "sw-kefta": "sandwich-steak", "lb-kebab": "galette-kebab", "lb-kefta": "galette", "lb-steak": "galette", "lb-poulet": "galette", "lb-mex": "galette", "lb-tenders": "galette", "pa-poulet": "panini-poulet", "bu-hamb": "burger-simple", "bu-chicken": "burger-poulet", "bu-double": "burger-double", "bu-triple": "burger-double", "as-kebab": "assiette-kebab", "as-kofte": "assiette-kefta", "as-merguez": "assiette-merguez", "as-bboeuf": "assiette-brochettes-boeuf", "as-tenders": "assiette-tenders", "as-mixte": "assiette-kebab", "pp-viande": "pain-pizza", "pp-fromage": "pain-pizza", "me-enfant": "menu-enfant", "de-daim": "tarte-daim", "bo-canette": "coca", "bo-eau": "eau", "bo-coca-maxi": "coca-maxi", "de-bj": "ben-jerrys", "de-magnum-pot": "magnum-pot", "bo-oasis-maxi": "oasis-maxi", "as-entrecote": "assiette-entrecote", "as-bagneau": "assiette-brochettes-agneau", "pa-mex": "panini-mexicanos", "sw-tenders": "sandwich-tenders", "as-fric": "assiette-fricadelle", "as-bpoulet": "assiette-poulet", "fr-moyenne": "frites", "fr-grande": "frites"};
+const PHOTO = {"sw-kebab": "sandwich-kebab", "sw-mex": "sandwich-mexicanos", "sw-poulet": "sandwich-poulet", "sw-steak": "sandwich-steak", "sw-merguez": "sandwich-merguez", "sw-agneau": "sandwich-agneau", "sw-boeuf": "sandwich-agneau", "sw-kefta": "sandwich-steak", "lb-kebab": "galette-kebab", "lb-kefta": "galette", "lb-steak": "galette", "lb-poulet": "galette", "lb-mex": "galette", "lb-tenders": "galette", "pa-poulet": "panini-poulet", "bu-hamb": "burger-simple", "bu-chicken": "burger-poulet", "bu-double": "burger-double", "bu-triple": "burger-double", "as-kebab": "assiette-kebab", "as-kofte": "assiette-kefta", "as-merguez": "assiette-merguez", "as-bboeuf": "assiette-brochettes-boeuf", "as-tenders": "assiette-tenders", "as-mixte": "assiette-kebab", "pp-viande": "pain-pizza", "pp-fromage": "pain-pizza", "me-enfant": "menu-enfant", "de-daim": "tarte-daim", "bo-canette": "coca", "bo-eau": "eau", "bo-coca-maxi": "coca-maxi", "de-bj": "ben-jerrys", "de-magnum-pot": "magnum-pot", "bo-oasis-maxi": "oasis-maxi", "as-entrecote": "assiette-entrecote", "as-bagneau": "assiette-brochettes-agneau", "pa-mex": "panini-mexicanos", "sw-tenders": "sandwich-tenders", "de-tiramisu": "tiramisu-oreo", "as-fric": "assiette-fricadelle", "as-bpoulet": "assiette-poulet", "fr-moyenne": "frites", "fr-grande": "frites"};
+const PHOTO_CH = {"de-tiramisu":{"Oreo":"tiramisu-oreo","Chocolat Daim":"tiramisu-choco-daim","Spéculoos caramel":"tiramisu-speculoos"}};
+/* « Envie d'un dessert ? » : tous les desserts de la carte, un par parfum */
+const dessertItems = () => MENU.flatMap(c=>c.items).filter(it=>it.id.startsWith("de-"));
+const dessertKey = (it,o) => o ? `${it.n} · ${o}` : it.n;
+const dessertPrice = k => { for(const it of dessertItems()){ if(it.ch?it.ch.o.some(o=>dessertKey(it,o)===k):it.n===k) return it.p; } return 0; };
 const pic = (id,e) => PHOTO[id] ? `<img class="ph" src="img/${PHOTO[id]}.webp" alt="" loading="lazy">` : art(e);
 const ART = {
  pita:`<path d="M7 29h50c0 16-11 27-25 27S7 45 7 29z" fill="${BR}" ${S}/><path d="M13 36c8 6 30 6 38 0" fill="none" stroke="${BRD}" stroke-width="2.5" stroke-linecap="round"/><path d="M8 29c3-7 8-9 12-4 3-6 9-7 12-2 4-6 10-5 12 1 4-4 10-2 12 5z" fill="${LT}" ${S}/><path d="M12 29c2-6 8-6 10-1 3-5 9-5 11 0 3-5 9-5 11 0 3-4 8-3 9 1z" fill="${MT}" ${S}/><circle cx="21" cy="22" r="4" fill="${TO}" ${S}/><circle cx="44" cy="21" r="3.5" fill="${TO}" ${S}/>`,
@@ -738,7 +743,7 @@ const art = (k,cls="") => `<svg class="ill ${cls}" viewBox="0 0 64 64" aria-hidd
    ========================================================= */
 const SAUCES = ["Ketchup","Mayonnaise","Andalouse","Algérienne","Américaine","Burger","Cocktail","Hannibal","Pitta","Poivre","Samouraï"];
 const CRUDITES = ["Salade","Tomates","Oignons"], NO_CRUD = "Pas de crudités";
-const MAX_CHEESE = 10, MAX_DRINKS = 20;
+const MAX_CHEESE = 10, MAX_DRINKS = 20, MAX_DESSERTS = 20;
 const sum = o => Object.values(o||{}).reduce((a,b)=>a+b,0);
 const hasCrud = it => !!it.s && !it.tacos && !it.kidMenu && !it.id.startsWith("vs-");   /* plats avec crudités au choix */
 const CHEESES = ["Maroilles","Chèvre","Cheddar"];
@@ -862,7 +867,7 @@ const MENU = [
   {id:"me-enfant",n:"Menu enfant",p:6.50,e:"kid",d:"Au choix : viande kebab, hamburger, steak, fricandelle, 4 nuggets ou 3 tenders + frites + sauce au choix + Capri-Sun, avec surprise",ch:{t:"Au choix",o:KID_CHOICES},s:1,fr:true,kidMenu:true},
  ]},
  {cat:"Desserts", items:[
-  {id:"de-tiramisu",n:"Tiramisu",p:3.50,e:"cake",d:"Tiramisu individuel"},
+  {id:"de-tiramisu",n:"Tiramisu",p:3.50,e:"cake",d:"Tiramisu individuel, parfum au choix",ch:{t:"Parfum",o:["Oreo","Chocolat Daim","Spéculoos caramel"]}},
   {id:"de-daim",n:"Tarte au Daim",p:3.50,e:"cake",d:"Tarte au chocolat et au caramel avec éclats de Daim"},
   {id:"de-bj",n:"Pot Ben & Jerry's",p:7.00,e:"icepot",d:"Pot de glace 465 ml (Sundae 427 ml), parfum au choix",ch:{t:"Parfum",o:["Half Baked","Cookie Dough","Vanilla Pecan Blondie","Caramel Brownie Party","Chocolate Fudge Brownie","Peanut Butter Cup","Sundae Dulce De-Lish (427 ml)"]}},
   {id:"de-magnum-pot",n:"Pot Magnum 440 ml",p:7.00,e:"icepot",d:"Pot de glace 440 ml, parfum au choix",ch:{t:"Parfum",o:["Double Starchaser","Amande","White Chocolate & Cookies","Double Gold Caramel Billionaire","Double Sunlover","Double Caramel Salé"]}},
@@ -1039,7 +1044,7 @@ let cur=null, sel, q=1;
 document.querySelectorAll(".item").forEach(b=>b.onclick=()=>openItem(byId(b.dataset.id)));
 function openItem(it){
   cur=it; q=1;
-  sel={choice:"",kidDrink:"",sauce:"",xs:{},size:"M",meats:[],crud:[],supOpen:{fromage:false,viande:false},cheese:{},xm:{},drinks:{},tFries:""};
+  sel={choice:"",kidDrink:"",sauce:"",xs:{},size:"M",meats:[],crud:[],supOpen:{fromage:false,viande:false},cheese:{},xm:{},drinks:{},desserts:{},dOpen:{},tFries:""};
   $("#mEmo").innerHTML=pic(it.id,it.e); $("#mEmo").classList.toggle("has-ph",!!PHOTO[it.id]); $("#mPrice").textContent=eur(it.p);
   $("#mName").textContent=it.n; $("#mDesc").textContent=it.d;
   renderModal(); openLayer($("#modal")); $("#modal").scrollTop=0;
@@ -1073,9 +1078,20 @@ function renderModal(){
     h+=grp("Suppléments","Fromage ou viande en plus",false,false,rows);
   }
   if(it.x) h+=grp("Ajouter des boissons",`Autant que vous voulez (${sum(sel.drinks)})`,false,false,DRINKS.map(d=>step(d+" <small>· canette 33 cl</small>",sel.drinks[d]||0,"drinks",d,supLabel(SUP.canette))).join("")+step("Eau <small>· bouteille</small>",sel.drinks.Eau||0,"drinks","Eau",supLabel(SUP.eau)));
+  if(it.x){
+    let rows="";
+    for(const d of dessertItems()){
+      if(!d.ch) rows+=step(esc(d.n),sel.desserts[d.n]||0,"desserts",d.n,"+"+eur(d.p));
+      else if(d.ch.o.length<=3) rows+=d.ch.o.map(o=>step(`${esc(d.n)} <small>· ${esc(o)}</small>`,sel.desserts[dessertKey(d,o)]||0,"desserts",dessertKey(d,o),"+"+eur(d.p))).join("");
+      else { rows+=row("check",esc(d.n),!!sel.dOpen[d.id],"dopen",d.id,"+"+eur(d.p),"parfum au choix");
+        if(sel.dOpen[d.id]) rows+=`<div class="ue-sub">${d.ch.o.map(o=>step(esc(o),sel.desserts[dessertKey(d,o)]||0,"desserts",dessertKey(d,o),"+"+eur(d.p))).join("")}</div>`; }
+    }
+    h+=grp("Envie d'un dessert ?",`Pour finir en douceur (${sum(sel.desserts)})`,false,false,rows);
+  }
   if(!h) h=`<p style="color:var(--muted);font-size:14px;padding:14px 0">Aucune option pour ce produit.</p>`;
   const y=$("#modal").scrollTop;
   $("#mBody").innerHTML=h;
+  const phc=PHOTO_CH[it.id]&&PHOTO_CH[it.id][sel.choice]; if(phc){ const im=$("#mEmo img"); if(im&&!im.src.endsWith(phc+".webp")) im.src="img/"+phc+".webp"; }
   $("#modal").scrollTop=y;
   updModal();
 }
@@ -1084,9 +1100,9 @@ $("#mBody").addEventListener("click",e=>{
   const b=e.target.closest(".stpb");
   if(b && b.dataset.k==="qty"){ q=Math.max(1,Math.min(99,q+(+b.dataset.d))); return renderModal(); }
   if(b){
-    const k=b.dataset.k, o={xs:sel.xs,xm:sel.xm,cheese:sel.cheese,drinks:sel.drinks}[k], v=b.dataset.v, d=+b.dataset.d, n=(o[v]||0)+d;
+    const k=b.dataset.k, o={xs:sel.xs,xm:sel.xm,cheese:sel.cheese,drinks:sel.drinks,desserts:sel.desserts}[k], v=b.dataset.v, d=+b.dataset.d, n=(o[v]||0)+d;
     const tot=Object.values(o).reduce((a,x)=>a+x,0);
-    const lim={xs:[MAX_SAUCES,"sauces"],xm:[MAX_XMEAT,"suppléments viande"],cheese:[MAX_CHEESE,"suppléments fromage"],drinks:[MAX_DRINKS,"boissons"]}[k];
+    const lim={xs:[MAX_SAUCES,"sauces"],xm:[MAX_XMEAT,"suppléments viande"],cheese:[MAX_CHEESE,"suppléments fromage"],drinks:[MAX_DRINKS,"boissons"],desserts:[MAX_DESSERTS,"desserts"]}[k];
     if(d>0 && tot>=lim[0]) return toast(`${lim[0]} ${lim[1]} maximum`);
     if(n<=0) delete o[v]; else o[v]=n;
     return renderModal();
@@ -1101,6 +1117,7 @@ $("#mBody").addEventListener("click",e=>{
     case "size": sel.size=v; sel.meats=sel.meats.slice(0,TACOS_SIZES.find(x=>x.k===v).v); break;
     case "meat": {const a=sel.meats, max=TACOS_SIZES.find(x=>x.k===sel.size).v; if(a.includes(v)) toggle(a,v); else if(a.length>=max){ if(max===1){a.length=0;a.push(v);} else return toast(`${max} viandes maximum pour cette taille`);} else a.push(v); break;}
     case "crud": if(v===NO_CRUD) sel.crud=sel.crud.includes(NO_CRUD)?[]:[NO_CRUD]; else { sel.crud=sel.crud.filter(x=>x!==NO_CRUD); toggle(sel.crud,v); } break;
+    case "dopen": sel.dOpen[v]=!sel.dOpen[v]; if(!sel.dOpen[v]){ const d=dessertItems().find(x=>x.id===v); d.ch.o.forEach(o=>delete sel.desserts[dessertKey(d,o)]); } break;
     case "supopen": sel.supOpen[v]=!sel.supOpen[v]; if(!sel.supOpen[v]){ if(v==="fromage") sel.cheese={}; else sel.xm={}; } break;
   }
   renderModal();
@@ -1112,6 +1129,7 @@ function unitPrice(){
   p += sum(sel.cheese)*SUP.fromage + Object.entries(sel.xm).reduce((a,[m,n])=>a+(MEAT_SUP[m]||0)*n,0);
   if(sel.tFries) p += FRIES_SIDE.find(f=>f.k===sel.tFries).p;
   p += Object.entries(sel.drinks).reduce((a,[d,n])=>a+(d==="Eau"?SUP.eau:SUP.canette)*n,0);
+  p += Object.entries(sel.desserts||{}).reduce((a,[d,n])=>a+dessertPrice(d)*n,0);
   return p;
 }
 function updModal(){const u=unitPrice();$("#mQty").textContent=q;$("#mAdd").textContent=`Ajouter ${q} au panier · ${eur(u==null?null:u*q)}`;}
@@ -1136,6 +1154,7 @@ $("#mAdd").onclick=()=>{
   if(Object.keys(sel.xm).length) opts.push("+ Viande : "+qtxt(sel.xm));
   if(sel.tFries) opts.push("+ "+FRIES_SIDE.find(f=>f.k===sel.tFries).n);
   if(sum(sel.drinks)) opts.push("+ Boisson : "+qtxt(Object.fromEntries(Object.entries(sel.drinks).map(([d,n])=>[d==="Eau"?"Eau":d,n]))));
+  if(sum(sel.desserts)) opts.push("+ Dessert : "+qtxt(sel.desserts));
   flyToCart($("#mEmo"), it.e, it.id);
   addLine({id:it.id,n:name,e:it.e,opts,q,u:unitPrice(),sel:JSON.parse(JSON.stringify(sel))});
   closeAll(); toast(`${q} × ${name} ajouté`);
