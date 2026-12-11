@@ -1893,6 +1893,10 @@ let siteTag=null;
 setInterval(async()=>{ if(!document.body.classList.contains("kitchen")) return;
   try{ const txt=await (await fetch("/",{cache:"no-store"})).text(); let h=0; for(let i=0;i<txt.length;i+=7) h=(h*31+txt.charCodeAt(i))|0; const t=txt.length+":"+h;
     if(siteTag&&t!==siteTag) location.reload(); siteTag=t; }catch(e){} },120000);
+/* Écran cuisine : plein écran (sans barre d'adresse ni boutons Android) au premier appui */
+addEventListener("pointerdown",()=>{ const d=document.documentElement;
+  if(document.body.classList.contains("kitchen")&&!document.fullscreenElement&&d.requestFullscreen)
+    d.requestFullscreen({navigationUI:"hide"}).catch(()=>{}); },true);
 updateTrackBtn();
 route();
 </script>
