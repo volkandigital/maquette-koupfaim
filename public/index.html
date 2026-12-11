@@ -392,6 +392,16 @@ footer a{color:inherit}
 .kcard .kc-act button{flex:1;padding:11px;border-radius:10px;font-weight:700;font-size:14px;background:var(--flame);color:#fff}
 .kcard .kc-act button.sec{flex:0 0 auto;background:#3A3A3A;color:var(--cream)}
 .kv-empty{color:#77736e;font-size:14px;padding:20px 0}
+.kv-hist{padding:18px 22px;max-width:1100px}
+.kh-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.kh-bar input{background:#333335;color:var(--cream);border:0;border-radius:99px;padding:8px 14px;font:inherit;font-weight:700;color-scheme:dark}
+.kh-sum{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.kh-sum div{background:#2a2a2d;border-radius:12px;padding:10px 14px;font-size:13px;color:#b5b2ad}.kh-sum b{display:block;color:var(--cream);font-size:20px;font-family:var(--display)}
+.kh-row{background:#2a2a2d;border-radius:12px;margin-bottom:8px;overflow:hidden}
+.kh-row summary{display:grid;grid-template-columns:70px 60px 1fr 120px 150px 90px;gap:10px;align-items:center;padding:12px 14px;cursor:pointer;list-style:none;font-size:14px}
+.kh-row summary::-webkit-details-marker{display:none}
+.kh-row .t{font-weight:800;text-align:right}.kh-row.kx{opacity:.5}.kh-row.kx .t{text-decoration:line-through}
+.kh-st{font-size:12px;font-weight:700;border-radius:99px;padding:3px 9px;background:#333335;justify-self:start}
+.kh-det{padding:0 14px 14px;font-size:14px;color:#d8d4ce}.kh-det ul{margin:8px 0 8px 18px}.kh-det small{display:block;opacity:.7}
+@media (max-width:900px){.kh-row summary{grid-template-columns:60px 50px 1fr 90px}.kh-row summary .h2{display:none}}
 @media (max-width:900px){.kv-cols{grid-template-columns:1fr}}
 
 /* ---------- V5 : 3D, illustrations, animations ---------- */
@@ -662,6 +672,7 @@ footer .logo{width:max-content}
       <div class="kv-delay" id="kvDelay"></div>
       <button class="kv-btn" id="kvSound">🔔 Activer le bip</button>
       <button class="kv-btn" id="kvAuto">🖨 Impression auto : non</button>
+      <button class="kv-btn" id="kvHistBtn" hidden>📋 Historique</button>
       <button class="kv-btn" id="kvOut" hidden>Déconnexion</button>
       <a class="kv-btn" href="#">← Retour au site</a>
     </div>
@@ -675,6 +686,11 @@ footer .logo{width:max-content}
     <p id="kvErr" class="warn" hidden></p>
   </form>
   <div class="kv-cols" id="kvCols"></div>
+  <div class="kv-hist" id="kvHist" hidden>
+    <div class="kh-bar"><button class="kv-btn" data-hd="-1">◀</button><input type="date" id="khDate"><button class="kv-btn" data-hd="1">▶</button><button class="kv-btn" data-hd="0">Aujourd'hui</button></div>
+    <div class="kh-sum" id="khSum"></div>
+    <div id="khList"></div>
+  </div>
 </div>
 
 <!-- Overlays -->
@@ -1460,8 +1476,8 @@ async function getSb(){
 }
 async function kitchenStart(){
   const c=await getSb(), {data:{session}}=await c.auth.getSession();
-  $("#kvLogin").hidden=!!session; $("#kvOut").hidden=!session;
-  if(!session){ $("#kvInfo").textContent="Connectez la tablette avec le compte cuisine (une seule fois)."; $("#kvCols").innerHTML=""; return; }
+  $("#kvLogin").hidden=!!session; $("#kvOut").hidden=!session; $("#kvHistBtn").hidden=!session;
+  if(!session){ $("#kvHist").hidden=true; $("#kvCols").hidden=false; $("#kvHistBtn").textContent="📋 Historique"; $("#kvHistBtn").classList.remove("on"); $("#kvInfo").textContent="Connectez la tablette avec le compte cuisine (une seule fois)."; $("#kvCols").innerHTML=""; return; }
   $("#kvInfo").textContent="Les commandes en ligne arrivent ici en direct. Activez le bip et laissez cette page ouverte.";
   await loadKitchen();
   if(!kChan) kChan=c.channel("cuisine").on("postgres_changes",{event:"*",schema:"public",table:"orders"},()=>loadKitchen())
@@ -1616,6 +1632,40 @@ $("#kvLogin").addEventListener("submit",async e=>{
   $("#kvPass").value=""; kitchenStart();
 });
 $("#kvOut").onclick=async()=>{ const c=await getSb(); await c.auth.signOut(); if(kChan){c.removeChannel(kChan);kChan=null;} kOrders=[]; knownNew=null; kitchenStart(); };
+/* Historique des commandes (par jour) */
+const ST_LBL={attente_paiement:"Paiement non abouti",recue:"Reçue",preparation:"En préparation",prete:"Prête",livraison:"En livraison",terminee:"Terminée",annulee:"Annulée"};
+let hOrders=[];
+const dayStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+async function loadHist(){
+  const v=$("#khDate").value||dayStr(new Date()), [y,m,dd]=v.split("-").map(Number);
+  const from=new Date(y,m-1,dd), to=new Date(y,m-1,dd+1);
+  $("#khList").innerHTML=`<div class="kv-empty">Chargement…</div>`; $("#khSum").innerHTML="";
+  const c=await getSb(), {data,error}=await c.from("orders").select("*").gte("created_at",from.toISOString()).lt("created_at",to.toISOString()).order("created_at",{ascending:false});
+  if(error){ $("#khList").innerHTML=`<div class="kv-empty">⚠️ ${esc(error.message)}</div>`; return; }
+  hOrders=data;
+  const ok=data.filter(o=>!["annulee","attente_paiement"].includes(o.status)), sum=a=>a.reduce((t,o)=>t+Number(o.total),0);
+  const byPay={}; ok.forEach(o=>{ const k=o.pay==="cb"?"Carte en ligne":(o.pay_with||"À la réception"); byPay[k]=(byPay[k]||0)+Number(o.total); });
+  $("#khSum").innerHTML=`<div><b>${ok.length}</b>commandes</div><div><b>${eur(sum(ok))}</b>chiffre d'affaires</div><div><b>${ok.length?eur(sum(ok)/ok.length):"–"}</b>panier moyen</div><div><b>${ok.filter(o=>o.mode==="delivery").length} / ${ok.filter(o=>o.mode!=="delivery").length}</b>livraison / emporter</div>`
+    +Object.entries(byPay).map(([k,v])=>`<div><b>${eur(v)}</b>${esc(k)}</div>`).join("")
+    +(data.length>ok.length?`<div><b>${data.length-ok.length}</b>annulées / non payées</div>`:"");
+  $("#khList").innerHTML=data.length?data.map(o=>{ const d=new Date(o.created_at), x=["annulee","attente_paiement"].includes(o.status);
+    return `<details class="kh-row ${x?"kx":""}"><summary><b>${esc(o.num)}</b><span>${fmtMin(d.getHours()*60+d.getMinutes())}</span><span>${esc(o.name)}</span><span class="h2">${o.mode==="delivery"?"🛵 Livraison":"🥡 Emporter"}</span><span class="h2">${o.pay==="cb"?"💳 Payé en ligne":"💶 "+esc(o.pay_with||"À la réception")}</span><span class="t">${eur(Number(o.total))}</span></summary>
+      <div class="kh-det"><span class="kh-st">${ST_LBL[o.status]||o.status}</span> · Pour ${esc(o.when_label)} · <a href="tel:${esc(o.tel.replace(/\s/g,""))}" style="color:inherit">${esc(o.tel)}</a>${o.address?" · "+esc(o.address):""}
+      <ul>${o.lines.map(l=>`<li><b>${l.q} × ${esc(l.n)}</b> · ${eur(l.u*l.q)}${l.opts.length?`<small>${esc(l.opts.join(" · "))}</small>`:""}</li>`).join("")}</ul>
+      ${o.note?`<div>📝 ${esc(o.note)}</div>`:""}${Number(o.delivery_fee)?`<div>Livraison : ${eur(Number(o.delivery_fee))}</div>`:""}
+      <button class="kv-btn" data-hprint="${o.id}" style="margin-top:8px">🖨 Réimprimer</button></div></details>`; }).join("")
+    :`<div class="kv-empty">Aucune commande ce jour-là</div>`;
+}
+$("#kvHistBtn").onclick=()=>{ const on=$("#kvHist").hidden; $("#kvHist").hidden=!on; $("#kvCols").hidden=on;
+  $("#kvHistBtn").textContent=on?"← Commandes en cours":"📋 Historique"; $("#kvHistBtn").classList.toggle("on",on);
+  if(on){ if(!$("#khDate").value) $("#khDate").value=dayStr(new Date()); loadHist(); } };
+$("#khDate").onchange=loadHist;
+$("#kvHist").addEventListener("click",e=>{
+  const h=e.target.closest("[data-hd]"); if(h){ const n=Number(h.dataset.hd); let d=new Date();
+    if(n){ const [y,m,dd]=($("#khDate").value||dayStr(d)).split("-").map(Number); d=new Date(y,m-1,dd+n); }
+    $("#khDate").value=dayStr(d); loadHist(); return; }
+  const p=e.target.closest("[data-hprint]"); if(p){ const o=hOrders.find(x=>x.id===p.dataset.hprint); if(o) printOrder(o); }
+});
 /* Délais affichés aux clients : lus dans la base */
 async function loadDelays(){
   try{ const r=await fetch(`${SUPA_URL}/rest/v1/settings?key=eq.delays&select=value`,{headers:{apikey:SUPA_KEY}}); const d=await r.json();
