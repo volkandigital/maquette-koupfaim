@@ -1881,7 +1881,7 @@ function route(){
   if(LEGAL[lg]){ history.replaceState(null,"",location.pathname+location.search); setTimeout(()=>{$("#legalBody").innerHTML=LEGAL[lg]();openLayer($("#legal"));},100); }
   const k=location.hash==="#cuisine";
   document.body.classList.toggle("kitchen",k);
-  if(k){closeAll();renderKitchen();kitchenStart().catch(e=>{$("#kvInfo").textContent="⚠️ "+e.message;});scrollTo(0,0);}
+  if(k){closeAll();renderKitchen();keepAwake();kitchenStart().catch(e=>{$("#kvInfo").textContent="⚠️ "+e.message;});scrollTo(0,0);}
   else renderCart();
 }
 addEventListener("hashchange",route);
@@ -1897,6 +1897,13 @@ setInterval(async()=>{ if(!document.body.classList.contains("kitchen")) return;
 addEventListener("pointerdown",()=>{ const d=document.documentElement;
   if(document.body.classList.contains("kitchen")&&!document.fullscreenElement&&d.requestFullscreen)
     d.requestFullscreen({navigationUI:"hide"}).catch(()=>{}); },true);
+/* Écran cuisine : empêche la tablette de se mettre en veille */
+let wakeLock=null;
+async function keepAwake(){ if(!document.body.classList.contains("kitchen")||document.hidden||wakeLock||!navigator.wakeLock) return;
+  try{ wakeLock=await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release",()=>{wakeLock=null;}); }catch(e){} }
+document.addEventListener("visibilitychange",keepAwake);
+addEventListener("pointerdown",keepAwake,true);
+setInterval(keepAwake,60000);
 updateTrackBtn();
 route();
 </script>
