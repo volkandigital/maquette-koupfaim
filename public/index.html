@@ -1466,9 +1466,28 @@ $("#openCart").onclick=$("#floatBtn").onclick=()=>{if(step==="done")step="cart";
 let printed=new Set(LS.get("kf-printed",[]));
 function markPrinted(id){ printed.add(id); LS.set("kf-printed",[...printed].slice(-300)); }
 let sound=LS.get("kf-k-sound",false), autoPrint=LS.get("kf-k-auto",false), kOrders=[], knownNew=null, flashNew=new Set(), sbc=null, kChan=null;
+/* Sonnerie de nouvelle commande : forte (onde carrée aiguë, saturée) et répétée tant que personne n'a touché l'écran */
+let actx=null;
+function audioCtx(){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==="suspended") actx.resume(); }catch(e){} return actx; }
+addEventListener("pointerdown",()=>audioCtx(),true);
 function beep(){
-  try{const ctx=new (window.AudioContext||window.webkitAudioContext)();[0,.18,.36].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.2,ctx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+t+.15);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.16);});}catch(e){}
+  const ctx=audioCtx(); if(!ctx) return;
+  try{
+    const sh=ctx.createWaveShaper(), cv=new Float32Array(256); for(let i=0;i<256;i++){const x=i/128-1; cv[i]=Math.max(-1,Math.min(1,x*4));} sh.curve=cv;
+    const comp=ctx.createDynamicsCompressor(), out=ctx.createGain(); out.gain.value=1;
+    sh.connect(comp); comp.connect(out); out.connect(ctx.destination);
+    const t0=ctx.currentTime+.02;
+    for(let r=0;r<3;r++) [2400,1800].forEach((f,k)=>{ const t=t0+r*.5+k*.2, o=ctx.createOscillator(), g=ctx.createGain();
+      o.type="square"; o.frequency.value=f; o.connect(g); g.connect(sh);
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(1,t+.01); g.gain.setValueAtTime(1,t+.17); g.gain.linearRampToValueAtTime(0,t+.19);
+      o.start(t); o.stop(t+.2); });
+  }catch(e){}
 }
+let acked=new Set(LS.get("kf-acked",[]));
+const unacked=()=>kOrders.filter(o=>o.status==="recue"&&!acked.has(o.id)&&Date.now()-new Date(o.created_at)<30*60e3);
+function ackAll(){ if(!unacked().length) return; kOrders.filter(o=>o.status==="recue").forEach(o=>acked.add(o.id)); LS.set("kf-acked",[...acked].slice(-300)); }
+setInterval(()=>{ if(sound&&document.body.classList.contains("kitchen")&&!document.hidden&&unacked().length) beep(); },5000);
+addEventListener("pointerdown",()=>{ if(document.body.classList.contains("kitchen")) ackAll(); },true);
 const NEXT = {recue:["preparation","Lancer la préparation"], preparation:[null,""], prete:["terminee","Récupérée ✓"], livraison:["terminee","Livrée ✓"]};
 function nextOf(o){ if(o.status==="preparation") return o.mode==="delivery"?["livraison","Partie en livraison 🛵"]:["prete","Prête ✓"]; return NEXT[o.status]||[null,""]; }
 async function getSb(){
@@ -1499,7 +1518,7 @@ async function loadKitchen(){
   /* Impression auto : toute commande reçue non encore imprimée sur cette tablette (une à la fois :
      PassPRNT ramène ensuite sur l'écran cuisine, qui imprime la suivante) */
   if(autoPrint){ const lim=Date.now()-6*3600e3, todo=data.filter(o=>o.status==="recue"&&!printed.has(o.id)&&new Date(o.created_at)>lim);
-    if(todo.length) printOrder(todo[0]); }
+    if(todo.length){ clearTimeout(window._pt); window._pt=setTimeout(()=>printOrder(todo[0]),sound?3500:300); } }
 }
 function renderDelays(){
   const d=delays(), rush=d.collect>DELAY_DEF.collect||d.delivery>DELAY_DEF.delivery;
