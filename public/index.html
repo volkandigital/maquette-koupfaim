@@ -379,6 +379,7 @@ footer a{color:inherit}
 .kcard{background:#2a2a2c;border:1px solid #3A3A3A;border-radius:14px;padding:14px;margin-bottom:12px}
 .kcard.new{border-color:var(--flame);animation:flash 1.2s 3}
 @keyframes flash{50%{box-shadow:0 0 0 4px rgba(255,122,0,.35)}}
+.kc-np{background:#c0392b;color:#fff;font-size:12px;font-weight:800;border-radius:99px;padding:3px 9px;animation:np 1s steps(2) infinite}@keyframes np{50%{opacity:.4}}
 .kcard .kc-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .kcard .kc-num{font-family:var(--display);font-size:19px;font-weight:800;letter-spacing:.5px}
 .kcard .kc-mode{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:#3A3A3A}
@@ -1462,6 +1463,8 @@ $("#trackBtn").onclick=()=>{step="done";renderCart();openLayer($("#drawer"));};
 $("#openCart").onclick=$("#floatBtn").onclick=()=>{if(step==="done")step="cart";renderCart();openLayer($("#drawer"));};
 
 /* ---------- Écran cuisine (connecté à la base, temps réel) ---------- */
+let printed=new Set(LS.get("kf-printed",[]));
+function markPrinted(id){ printed.add(id); LS.set("kf-printed",[...printed].slice(-300)); }
 let sound=LS.get("kf-k-sound",false), autoPrint=LS.get("kf-k-auto",false), kOrders=[], knownNew=null, flashNew=new Set(), sbc=null, kChan=null;
 function beep(){
   try{const ctx=new (window.AudioContext||window.webkitAudioContext)();[0,.18,.36].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.2,ctx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+t+.15);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.16);});}catch(e){}
@@ -1491,8 +1494,12 @@ async function loadKitchen(){
   if(first) knownNew=new Set(data.filter(o=>o.status==="recue").map(o=>o.id));
   const fresh=first?[]:data.filter(o=>o.status==="recue"&&!knownNew.has(o.id));
   kOrders=data;
-  if(fresh.length){ fresh.forEach(o=>{knownNew.add(o.id);flashNew.add(o.id);}); if(sound) beep(); if(autoPrint) printOrder(fresh[0]); }
+  if(fresh.length){ fresh.forEach(o=>{knownNew.add(o.id);flashNew.add(o.id);}); if(sound) beep(); }
   renderKitchen();
+  /* Impression auto : toute commande reçue non encore imprimée sur cette tablette (une à la fois :
+     PassPRNT ramène ensuite sur l'écran cuisine, qui imprime la suivante) */
+  if(autoPrint){ const lim=Date.now()-6*3600e3, todo=data.filter(o=>o.status==="recue"&&!printed.has(o.id)&&new Date(o.created_at)>lim);
+    if(todo.length) printOrder(todo[0]); }
 }
 function renderDelays(){
   const d=delays(), rush=d.collect>DELAY_DEF.collect||d.delivery>DELAY_DEF.delivery;
@@ -1517,6 +1524,7 @@ function optPrice(opt){
   return optItems(m[2]).reduce((a,{n,k})=>a+unit(k)*n,0);
 }
 function printOrder(o){
+  markPrinted(o.id);
   const t=new Date(o.created_at);
   const R=(a,b="",st="")=>`<div style="display:flex;justify-content:space-between;gap:2vw;${st}"><span style="flex:1;min-width:0">${a}</span><span style="white-space:nowrap">${b}</span></div>`;
   const bul=(x,ind=7)=>`<span style="display:block;padding-left:${ind}vw;text-indent:-4vw">${x}</span>`;
@@ -1592,6 +1600,9 @@ function renderKitchen(){
   $("#kvSound").classList.toggle("on",sound); $("#kvSound").textContent=sound?"🔔 Bip activé":"🔔 Activer le bip";
   $("#kvAuto").classList.toggle("on",autoPrint); $("#kvAuto").textContent="🖨 Impression auto : "+(autoPrint?"oui":"non");
   if(!$("#kvLogin").hidden) return;
+  $("#kvInfo").innerHTML=!autoPrint?`<b style="color:#ff6b5b">⚠️ Impression auto désactivée sur cette tablette : les tickets ne sortiront pas tout seuls. Touchez « 🖨 Impression auto ».</b>`
+    :!sound?`<b style="color:#ffb347">🔕 Bip désactivé : touchez « 🔔 Activer le bip » pour entendre les nouvelles commandes.</b>`
+    :"Les commandes en ligne arrivent ici en direct. Laissez cette page ouverte.";
   const orders=kOrders;
   const cols=[["🔔 Nouvelles",["recue"]],["🔥 En préparation",["preparation"]],["✅ Prêtes / en livraison",["prete","livraison"]]];
   $("#kvCols").innerHTML=cols.map(([t,sts])=>{
@@ -1599,7 +1610,7 @@ function renderKitchen(){
     return `<div class="kv-col"><h2>${t}<em>${list.length}</em></h2>${list.length?list.map(o=>{
       const [nx,lbl]=nextOf(o), d=new Date(o.created_at);
       return `<div class="kcard ${flashNew.has(o.id)?"new":""}">
-        <div class="kc-top"><span class="kc-num">${o.num}</span><span class="kc-mode ${o.mode==="delivery"?"del":""}">${o.mode==="delivery"?"🛵 Livraison":"🥡 À emporter"}</span></div>
+        <div class="kc-top"><span class="kc-num">${o.num}</span>${o.status==="recue"&&!printed.has(o.id)?`<span class="kc-np">🖨 Pas imprimé</span>`:""}<span class="kc-mode ${o.mode==="delivery"?"del":""}">${o.mode==="delivery"?"🛵 Livraison":"🥡 À emporter"}</span></div>
         <div class="kc-meta">${o.pre?"<b style='color:var(--mustard)'>PRÉCOMMANDE</b> · ":""}Pour <b>${esc(o.when_label)}</b> · reçue à ${fmtMin(d.getHours()*60+d.getMinutes())}<br>${esc(o.name)} · <a href="tel:${esc(o.tel.replace(/\s/g,""))}" style="color:inherit">${esc(o.tel)}</a>${o.address?`<br>📍 ${esc(o.address)} · ${esc(o.zone)}`:""}<br>Paiement : ${o.pay==="cb"?"CB en ligne (payé)":`<b style='color:#fff'>à encaisser : ${eur(+o.total)}${o.pay_with?" · "+esc(o.pay_with):""}</b>`}</div>
         <ul>${o.lines.map(l=>`<li><b>${l.q} × ${esc(l.n)}</b> <span style="opacity:.75">· ${eur(l.u*l.q)}</span>${l.opts.length?`<small>${esc(l.opts.join(" · "))}</small>`:""}</li>`).join("")}</ul>
         ${o.note?`<div class="kc-note">📝 ${esc(o.note)}</div>`:""}
@@ -1624,7 +1635,7 @@ $("#kvCols").addEventListener("click",async e=>{
   loadKitchen();
 });
 $("#kvSound").onclick=()=>{sound=!sound;LS.set("kf-k-sound",sound);if(sound)beep();renderKitchen();};
-$("#kvAuto").onclick=()=>{autoPrint=!autoPrint;LS.set("kf-k-auto",autoPrint);renderKitchen();};
+$("#kvAuto").onclick=()=>{autoPrint=!autoPrint;LS.set("kf-k-auto",autoPrint);renderKitchen();if(autoPrint) loadKitchen();};
 $("#kvLogin").addEventListener("submit",async e=>{
   e.preventDefault(); $("#kvErr").hidden=true;
   const c=await getSb(), {error}=await c.auth.signInWithPassword({email:$("#kvEmail").value.trim(),password:$("#kvPass").value});
