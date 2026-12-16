@@ -406,6 +406,8 @@ footer a{color:inherit}
 .kcard .kc-act button{flex:1;padding:11px;border-radius:10px;font-weight:700;font-size:14px;background:var(--flame);color:#fff}
 .kcard .kc-act button.sec{flex:0 0 auto;background:#3A3A3A;color:var(--cream)}
 .kv-empty{color:#77736e;font-size:14px;padding:20px 0}
+.kv-ca{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 22px;background:#2a2a2d;font-size:14px;color:#b5b2ad;border-bottom:1px solid #333335}
+.kv-ca b{color:var(--cream);font-size:18px;font-family:var(--display);margin-left:4px}.kv-ca .ca-t b{color:var(--flame)}.kv-ca small{opacity:.7;font-size:12px}
 .kv-hist{padding:18px 22px;max-width:1100px}
 .kh-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.kh-bar input{background:#333335;color:var(--cream);border:0;border-radius:99px;padding:8px 14px;font:inherit;font-weight:700;color-scheme:dark}
 .kh-sum{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.kh-sum div{background:#2a2a2d;border-radius:12px;padding:10px 14px;font-size:13px;color:#b5b2ad}.kh-sum b{display:block;color:var(--cream);font-size:20px;font-family:var(--display)}
@@ -691,6 +693,7 @@ footer .logo{width:max-content}
       <a class="kv-btn" href="#">← Retour au site</a>
     </div>
   </div>
+  <div class="kv-ca" id="kvCA" hidden></div>
   <div class="kv-info" id="kvInfo">Connexion…</div>
   <form class="kv-login" id="kvLogin" hidden>
     <h2>Connexion de l'écran cuisine</h2>
@@ -1512,7 +1515,7 @@ async function getSb(){
 async function kitchenStart(){
   const c=await getSb(), {data:{session}}=await c.auth.getSession();
   $("#kvLogin").hidden=!!session; $("#kvOut").hidden=!session; $("#kvHistBtn").hidden=!session;
-  if(!session){ $("#kvHist").hidden=true; $("#kvCols").hidden=false; $("#kvHistBtn").textContent="📋 Historique"; $("#kvHistBtn").classList.remove("on"); $("#kvInfo").textContent="Connectez la tablette avec le compte cuisine (une seule fois)."; $("#kvCols").innerHTML=""; return; }
+  if(!session){ $("#kvCA").hidden=true; $("#kvHist").hidden=true; $("#kvCols").hidden=false; $("#kvHistBtn").textContent="📋 Historique"; $("#kvHistBtn").classList.remove("on"); $("#kvInfo").textContent="Connectez la tablette avec le compte cuisine (une seule fois)."; $("#kvCols").innerHTML=""; return; }
   $("#kvInfo").textContent="Les commandes en ligne arrivent ici en direct. Activez le bip et laissez cette page ouverte.";
   await loadKitchen();
   if(!kChan) kChan=c.channel("cuisine").on("postgres_changes",{event:"*",schema:"public",table:"orders"},()=>loadKitchen())
@@ -1527,11 +1530,25 @@ async function loadKitchen(){
   const fresh=first?[]:data.filter(o=>o.status==="recue"&&!knownNew.has(o.id));
   kOrders=data;
   if(fresh.length){ fresh.forEach(o=>{knownNew.add(o.id);flashNew.add(o.id);}); if(sound) beep(); }
-  renderKitchen();
+  renderKitchen(); loadCA();
   /* Impression auto : toute commande reçue non encore imprimée sur cette tablette (une à la fois :
      PassPRNT ramène ensuite sur l'écran cuisine, qui imprime la suivante) */
   if(autoPrint){ const lim=Date.now()-6*3600e3, todo=data.filter(o=>o.status==="recue"&&!printed.has(o.id)&&new Date(o.created_at)>lim);
     if(todo.length){ clearTimeout(window._pt); window._pt=setTimeout(()=>printOrder(todo[0]),sound?3500:300); } }
+}
+/* Chiffre d'affaires du jour (indicatif) : commandes du site depuis minuit, hors annulées / non payées */
+let caT=0;
+async function loadCA(){
+  if(Date.now()-caT<20000) return; caT=Date.now();
+  const d=new Date(); d.setHours(0,0,0,0);
+  const c=await getSb(), {data,error}=await c.from("orders").select("total,pay,pay_with,status").gte("created_at",d.toISOString()).not("status","in","(attente_paiement,annulee)");
+  if(error) return;
+  const sum=a=>a.reduce((t,o)=>t+Number(o.total),0), site=data.filter(o=>o.pay==="cb"), rec=data.filter(o=>o.pay!=="cb");
+  const esp=rec.filter(o=>o.pay_with==="Espèces"), autres=rec.filter(o=>o.pay_with!=="Espèces");
+  $("#kvCA").innerHTML=`<span class="ca-t">📊 CA du jour<b>${eur(sum(data))}</b> <small>(${data.length} cmd · indicatif)</small></span>`
+    +`<span>💳 Payé sur le site<b>${eur(sum(site))}</b></span><span>💶 Espèces<b>${eur(sum(esp))}</b></span>`
+    +(autres.length?`<span>🧾 CB / tickets / chèques au comptoir<b>${eur(sum(autres))}</b></span>`:"");
+  $("#kvCA").hidden=false;
 }
 function renderDelays(){
   const d=delays(), rush=d.collect>DELAY_DEF.collect||d.delivery>DELAY_DEF.delivery;
