@@ -143,3 +143,21 @@ revoke all on function public.report_fake(uuid) from public, anon;
 grant execute on function public.report_fake(uuid) to authenticated;
 
 alter table public.orders add column if not exists pay_with text not null default '';
+
+-- ===== Roue des récompenses (1 tour par commande passée sur le site) =====
+alter table orders add column if not exists reward_code text;
+alter table orders add column if not exists reward_label text;
+alter table orders add column if not exists reward_amount numeric(8,2) not null default 0;
+create table if not exists rewards (
+  code text primary key,
+  order_id uuid not null unique references orders(id) on delete cascade,
+  prize text not null,
+  label text not null,
+  slice smallint not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_order uuid references orders(id) on delete set null,
+  used_at timestamptz
+);
+alter table rewards enable row level security;   -- aucune politique : accessible uniquement côté serveur (clé secrète)
+revoke all on rewards from anon, authenticated;

@@ -4,6 +4,7 @@ import { json, sb, stripe } from "../../lib/server.js";
 import { sendConfirmation } from "../../lib/mail.js";
 import { quote } from "../../lib/geo.js";
 import { ipHash, checkTurnstile, checkLimits } from "../../lib/guard.js";
+import { usableReward, rewardCalc } from "../../lib/reward.js";
 
 const cents = n => Math.round(n * 100);
 
@@ -14,6 +15,14 @@ export async function onRequestPost({ request, env, waitUntil }) {
     await checkTurnstile(env, request, body && body.ts);
     const route = body && body.mode === "delivery" ? await quote(body.address) : null;   // adresse revérifiée ici
     o = computeOrder(body, route);
+    if (body.reward) {                                   // lot de la roue utilisé sur cette commande
+      const code = String(body.reward).trim().toUpperCase();
+      const r = await usableReward(env, code);
+      const c = rewardCalc(r.prize, o.lines, o.subtotal);
+      if (c.err) throw new Error(`Récompense « ${r.label} » : ${c.err}`);
+      const amount = Math.min(c.a, o.subtotal);
+      Object.assign(o, { reward_code: code, reward_label: r.label, reward_amount: amount, total: Math.round((o.total - amount) * 100) / 100 });
+    }
     if (o.pay === "cb" && !(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET)) throw new Error("Le paiement en ligne arrive bientôt : choisissez le paiement au retrait ou à la livraison");
     ip = await ipHash(request);
     await checkLimits(env, o, ip);
@@ -30,6 +39,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
       } catch (e) { if (e.code !== "23505") throw e; }
     }
     if (!row) throw new Error("Numéro de commande indisponible, réessayez");
+    if (o.reward_code) await sb(env, `rewards?code=eq.${o.reward_code}`, { method: "PATCH", body: JSON.stringify({ used_order: row.id, used_at: new Date().toISOString() }) });
 
     if (o.pay !== "cb") { waitUntil(sendConfirmation(env, row)); return json({ num: row.num, token: row.token }); }
 
@@ -49,6 +59,10 @@ export async function onRequestPost({ request, env, waitUntil }) {
       payment_intent_data: { description: `Commande ${row.num} – Le Koup'Faim`, metadata: { order_id: row.id, num: row.num } },
     };
     items.forEach((it, i) => { params[`line_items[${i}]`] = it; });
+    if (o.reward_amount) {                               // lot de la roue : bon de réduction Stripe à usage unique
+      const cp = await stripe(env, "coupons", { amount_off: cents(o.reward_amount), currency: "eur", duration: "once", max_redemptions: 1, name: `Récompense ${o.reward_label}`.slice(0, 40) });
+      params["discounts[0][coupon]"] = cp.id;
+    }
     const session = await stripe(env, "checkout/sessions", params);
     await sb(env, `orders?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify({ stripe_session: session.id }) });
     return json({ num: row.num, token: row.token, url: session.url });
