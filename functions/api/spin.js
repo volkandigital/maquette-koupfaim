@@ -5,6 +5,7 @@ import { ipHash } from "../../lib/guard.js";
 import { newCode, spinSlice, publicReward } from "../../lib/reward.js";
 
 export async function onRequestPost({ request, env }) {
+  if (Date.now() >= Date.parse(M.REWARD_END)) return json({ error: "Le jeu de la roue est terminé, merci à tous les participants !" }, 410);
   try {
     const ip = await ipHash(request);
     const since = new Date(Date.now() - 864e5).toISOString();
