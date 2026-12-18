@@ -483,6 +483,14 @@ header.top.ue-top{background:#fff;color:var(--ink);border-bottom:1px solid var(-
 .ue-meta{color:var(--muted);font-size:14px;margin-top:4px}
 .ue-meta b{color:var(--ink)}
 .ue-meta a{color:var(--ink);font-weight:700}
+.rw-banner{display:flex;align-items:center;gap:10px;width:100%;margin:14px 0 0;padding:12px 16px;border-radius:14px;background:#262628;color:#fff;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.rw-banner b{color:var(--flame)}.rw-banner .go{margin-left:auto;background:var(--flame);color:#262628;font-weight:800;border-radius:99px;padding:6px 12px;white-space:nowrap}
+.rw-modal{text-align:center;padding:22px 20px 18px}.rw-modal h3{margin:0;font-size:24px;font-weight:900;font-style:italic}.rw-modal .sub{margin:4px 0 10px;font-weight:700;color:var(--flame-d)}
+.rw-svg{width:260px;max-width:100%;margin:6px auto 12px}.rw-svg svg{width:100%;height:auto;display:block}
+.rw-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0}.rw-chips span{background:#262628;color:#fff;font-weight:800;font-size:12px;border-radius:99px;padding:5px 10px}
+.rw-win{font-size:26px;font-weight:900;font-style:italic;color:var(--flame-d);margin:8px 0}
+.rw-gift{background:#fff3e6;border:2px dashed var(--flame);border-radius:14px;padding:10px 12px;margin:10px 0}
+.rw-gl{display:flex;justify-content:space-between;font-size:15px}.rw-gift select{margin-top:8px}
 .ue-chips{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .ue-chip{padding:10px 16px;text-align:center;border-right:1px solid var(--line)}
 .ue-chip:last-child{border-right:0}
@@ -627,6 +635,7 @@ footer .logo{width:max-content}
       <div class="ue-chip"><b>Livraison jusqu'à 9 km</b><span>Frais selon la distance</span></div>
     </div>
   </div>
+  <button class="rw-banner" id="rwBanner" type="button"></button>
   <div class="reorder" id="reorder">
     <p><b>↻ Votre dernière commande</b><span id="reorderTxt"></span></p>
     <button class="btn btn-dark" id="reorderBtn">Recommander</button>
@@ -671,7 +680,7 @@ footer .logo{width:max-content}
 <footer>
   <div class="wrap">
     <div><span class="logo" style="margin-bottom:10px"><svg class="logo-ic" viewBox="0 0 60 84" fill="none" stroke="#FF7A00" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M31 4l-2 11"/><path d="M9 23c0-6 10-9 21-9s21 3 21 9l-11 42c-1 4-5 6-10 6s-9-2-10-6z"/><path d="M29 71l-1 9"/><g fill="#FF7A00" stroke="none"><path d="M15 30c8-3 19-3 27-1-8 2-18 3-27 6z"/><path d="M47 37c-9-2-20-1-28 2 8 1 19 2 27 4z"/><path d="M18 46c8-3 18-3 25-1-7 2-16 3-25 6z"/><path d="M43 53c-8-2-17-1-23 2 7 1 15 2 22 4z"/><path d="M21 61c6-2 13-2 18-1-5 2-12 3-18 5z"/></g></svg><span class="logo-txt"><span class="lw">Le Koup’</span><span class="lo">Faim</span></span></span>16 rue du Général de Gaulle, 59400 Cambrai</div>
-    <div><a href="#" data-legal="mentions">Mentions légales</a> · <a href="#" data-legal="cgv">CGV</a> · <a href="#" data-legal="confid">Confidentialité</a> · <a href="#" data-legal="allergenes">Allergènes et origine des viandes</a> · <a href="#cuisine">Espace cuisine</a><br>© <span id="yr"></span> Le Koup’Faim</div>
+    <div><a href="#" data-legal="mentions">Mentions légales</a> · <a href="#" data-legal="cgv">CGV</a> · <a href="#" data-legal="confid">Confidentialité</a> · <a href="#" data-legal="allergenes">Allergènes et origine des viandes</a> · <a href="#" data-legal="jeu">Roue des récompenses</a> · <a href="#cuisine">Espace cuisine</a><br>© <span id="yr"></span> Le Koup’Faim</div>
   </div>
   <a class="nk-credit" href="https://nkdigital.fr/?utm_source=lekoupfaim" target="_blank" rel="noopener" aria-label="Site créé par NK Digital (ouvre nkdigital.fr)">Site créé par
     <svg viewBox="0 0 353 235" width="27" height="18" aria-hidden="true" focusable="false"><path fill="#C9F36B" d="M0 235V70H50V85C62 74 78 68 100 68C140 68 164 89 164 125V235H114V137C114 123 108 112 92 112C68 112 50 125 50 149V235Z"/><path fill="#F7F7F4" d="M178 0H229V137L291 70H353L277 146L353 235H291L229 161V235H178Z"/></svg><b>NK Digital</b></a>
@@ -728,6 +737,7 @@ footer .logo{width:max-content}
   </div>
 </div>
 
+<div class="modal rw-modal" id="rwModal" role="dialog" aria-modal="true" aria-label="Roue des récompenses"><button class="m-x" id="rwX" aria-label="Fermer">✕</button><div id="rwBody"></div></div>
 <div class="modal legal" id="legal" role="dialog" aria-modal="true"><button class="m-x" id="legalX" aria-label="Fermer">✕</button><div class="legal-body" id="legalBody"></div></div>
 <aside class="drawer" id="drawer" aria-label="Panier">
   <div class="drawer-head"><h3 id="dTitle">Votre commande</h3><button class="x" data-close>×</button></div>
@@ -817,6 +827,17 @@ const SERVICE_FEE = 1.00;   /* frais de service : toute commande passée sur le 
 const PAY_WITH = ["Espèces","Carte bancaire","Ticket restaurant","Chèques vacances"];  /* paiement à la réception */
 const PAY_DISCOUNT = 1.00;  /* réduction : paiement au comptoir / à la livraison (espèces ou TPE) */
 const payDiscount = () => cart.length && order.pay==="boutique" ? Math.min(PAY_DISCOUNT, subtotal()) : 0;
+/* Roue des récompenses : 1 tour offert par appareil, pas de perdant (3 lots, chances égales).
+   Le lot gagné est ajouté gratuitement à une commande passée sur le site, avec au moins un plat payant,
+   dans les REWARD_HOURS heures. 1 lot par numéro de téléphone tous les REWARD_PHONE_DAYS jours. */
+const REWARD_HOURS = 32, REWARD_PHONE_DAYS = 30;
+const PRIZES = {
+  tenders:  {label:"4 tenders offerts", short:"4 tenders", line:"4 tenders"},
+  nuggets:  {label:"5 nuggets offerts", short:"5 nuggets", line:"5 nuggets"},
+  tiramisu: {label:"1 tiramisu au choix offert", short:"Tiramisu", line:"Tiramisu", ch:["Oreo","Chocolat Daim","Spéculoos caramel"]},
+};
+const WHEEL = ["tenders","nuggets","tiramisu","tenders","nuggets","tiramisu","tenders","nuggets","tiramisu"];
+const PLAT_RE = /^(sw|lb|ta|pa|bu|as|pp|me)-|^vs-(kebab|poulet)$/;
 /* Délais moyens : réglables depuis l'écran cuisine pendant les rushs */
 const DELAY_DEF = {collect:20, delivery:40};
 const delays = () => ({...DELAY_DEF, ...LS.get("kf-delays",{})});
@@ -1079,7 +1100,7 @@ addEventListener("scroll",()=>{
 
 /* ---------- Overlays ---------- */
 function openLayer(el){$("#scrim").classList.add("on");el.classList.add("on");document.body.style.overflow="hidden";}
-function closeAll(){["#scrim","#modal","#drawer","#legal"].forEach(s=>$(s).classList.remove("on"));document.body.style.overflow="";}
+function closeAll(){["#scrim","#modal","#drawer","#legal","#rwModal"].forEach(s=>$(s).classList.remove("on"));document.body.style.overflow="";}
 $("#scrim").onclick=closeAll;
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeAll);
 addEventListener("keydown",e=>{if(e.key==="Escape")closeAll();});
@@ -1242,6 +1263,21 @@ const count=()=>cart.reduce((s,l)=>s+l.q,0);
 const deliveryInfo=()=>order.mode==="delivery"&&order.addr?{...order.addr,msg:quoteMsg(order.addr)}:null;
 const fee=()=>{const z=deliveryInfo();return z&&z.ok?z.fee:0;};
 const total=()=>cart.length?subtotal()+fee()+SERVICE_FEE-payDiscount():0;
+/* ---------- Roue des récompenses : lot gagné, gardé sur cet appareil ---------- */
+const myReward=()=>{ const r=LS.get("kf-reward",null); return r&&new Date(r.expires_at)>new Date()?r:null; };
+const giftOn=()=>!!myReward()&&!order.noGift;
+const hasPlat=()=>cart.some(l=>PLAT_RE.test(l.id));
+const fmtExp=iso=>{const d=new Date(iso);return d.toLocaleDateString("fr-FR",{weekday:"long"})+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});};
+function giftHTML(){
+  const r=myReward(); if(!r||order.noGift) return ""; const p=PRIZES[r.prize];
+  return `<div class="rw-gift"><div class="rw-gl"><b>🎁 ${esc(p.line)} OFFERT</b><span>0,00 €</span></div>
+    ${p.ch?`<select class="f-in" id="rwCh" aria-label="Parfum du tiramisu offert">${p.ch.map(c=>`<option ${r.ch===c?"selected":""}>${esc(c)}</option>`).join("")}</select>`:""}
+    <p class="mini-note" style="margin:6px 0 0">${hasPlat()?"✅ Lot ajouté à votre commande":"⚠️ Ajoutez au moins un plat pour profiter de votre lot"} · valable jusqu'à ${fmtExp(r.expires_at)} · <a href="#" id="rwDel">Retirer</a></p></div>`;
+}
+function bindGift(){
+  const c=$("#rwCh"); if(c) c.onchange=()=>{const r=myReward(); if(r){r.ch=c.value; LS.set("kf-reward",r);}};
+  const d=$("#rwDel"); if(d) d.onclick=e=>{e.preventDefault(); order.noGift=true; renderCart(); renderBanner();};
+}
 
 const linesHTML=()=>cart.map((l,i)=>`<div class="line"><div class="l-ill${PHOTO[l.id]?" has-ph":""}">${pic(l.id,l.e)}</div><div class="l-txt"><div class="l-name">${esc(l.n)}</div>${l.opts.length?`<div class="l-opt">${esc(l.opts.join(" · "))}</div>`:""}<div class="qty"><button data-m="${i}">−</button><span>${l.q}</span><button data-p="${i}">+</button></div></div><div class="l-price">${eur(lineTotal(l))}</div></div>`).join("");
 function bindQty(root){
@@ -1276,12 +1312,12 @@ function renderCart(){
 function renderStepCart(){
   $("#dTitle").textContent="Votre commande";
   if(!cart.length){
-    $("#dBody").innerHTML=emptyHTML();
+    $("#dBody").innerHTML=emptyHTML()+giftHTML(); bindGift();
     $("#dFoot").innerHTML=`<button class="btn btn-primary full" id="seeMenu">Voir la carte</button>`;
     $("#seeMenu").onclick=()=>{closeAll();location.hash="#carte";};
     return;
   }
-  $("#dBody").innerHTML=closedNote()+linesHTML();
+  $("#dBody").innerHTML=closedNote()+linesHTML()+giftHTML(); bindGift();
   $("#dFoot").innerHTML=`${pendingNote()}<div class="totals big"><span>Sous-total</span><span>${eur(subtotal())}</span></div>
     <p class="mini-note" style="margin:2px 0 8px">+ ${eur(SERVICE_FEE)} de frais de service · 💡 −${eur(PAY_DISCOUNT)} si vous payez ${order.mode==="delivery"?"à la livraison":"au retrait"} (espèces, carte, ticket restaurant ou chèques vacances)${order.mode==="delivery"?" · frais de livraison selon la distance":""}.</p>
     <button class="btn btn-primary full" id="toCheckout">${isOpen()?"Commander":"Précommander"} · ${eur(subtotal())}</button>`;
@@ -1341,6 +1377,7 @@ function renderCheckoutFoot(){
     ${pendingNote()}<div class="totals"><span>Sous-total</span><span>${eur(subtotal())}</span></div>
     <div class="totals"><span>Frais de service</span><span>${eur(SERVICE_FEE)}</span></div>
     ${payDiscount()?`<div class="totals discount"><span>Réduction paiement ${del?"à la livraison":"au retrait"}</span><span>−${eur(payDiscount())}</span></div>`:""}
+    ${giftOn()?`<div class="totals discount"><span>🎁 ${esc(PRIZES[myReward().prize].line)} offert${hasPlat()?"":" (ajoutez un plat)"}</span><span>0,00 €</span></div>`:""}
     ${del?`<div class="totals"><span>Livraison${z&&z.ok?` (${kmTxt(z.km)})`:""}</span><span>${z&&z.ok?eur(fee()):"—"}</span></div>`:""}
     <div class="totals big"><span>Total</span><span>${eur(total())}</span></div>
     ${warn?`<p class="warn">${warn}</p>`:""}
@@ -1400,6 +1437,10 @@ async function place(){
   const [off,m]=order.slot.split("|").map(Number);
   const body={mode:order.mode,pay:order.pay,payWith:order.payWith,name:order.name,tel,email:order.email,address:order.addr?order.addr.label:"",addr2:order.addr2,
     note:order.note,when:slotLabel({off,m}),pre:!isOpen(),lines:cart.map(({id,sel,q})=>({id,sel,q}))};
+  if(giftOn()){
+    if(!hasPlat()) return toast("Votre lot est offert avec au moins un plat acheté : ajoutez un plat, ou retirez le lot");
+    const r=myReward(), p=PRIZES[r.prize]; body.reward={code:r.code,ch:p.ch?(r.ch||p.ch[0]):undefined};
+  }
   placing=true; const btn=$("#place"); if(btn){btn.disabled=true;btn.textContent="Envoi en cours…";}
   try{
     body.ts=await tsToken();
@@ -1408,6 +1449,7 @@ async function place(){
     tsReset();
     if(!r.ok) throw new Error(d.error||"Commande impossible pour le moment");
     LS.set("kf-last6",cart.map(({id,n,e,opts,q,u,sel})=>({id,n,e,opts,q,u,sel})));
+    if(body.reward){ if(d.url) LS.set("kf-reward-pending",myReward()); LS.set("kf-reward",null); renderBanner(); }
     if(d.url){ LS.set("kf-pay",d.token); location.href=d.url; return; }   /* paiement Stripe : le panier est vidé au retour */
     setActive(d.token); cart=[]; saveCart(); step="done"; renderCart();
   }catch(e){ toast(e.message); placing=false; renderCart(); }
@@ -1435,6 +1477,8 @@ setInterval(()=>{ const o=activeOrder(); if(LS.get("kf-active-t",null)&&(!o||!["
 /* Retour de Stripe */
 (function(){
   const u=new URL(location.href), ok=u.searchParams.get("suivi"), ko=u.searchParams.get("annule");
+  if(ok) LS.set("kf-reward-pending",null);
+  if(ko){ const pr=LS.get("kf-reward-pending",null); if(pr) LS.set("kf-reward",pr); LS.set("kf-reward-pending",null); }
   if(ok){ setActive(ok); if(LS.get("kf-pay",null)===ok){cart=[];saveCart();} LS.set("kf-pay",null); step="done"; setTimeout(()=>{renderCart();openLayer($("#drawer"));},50); }
   else if(ko){ LS.set("kf-pay",null); setTimeout(()=>toast("Paiement annulé : votre panier est conservé"),300); }
   else refreshTrack();
@@ -1584,7 +1628,7 @@ function printOrder(o){
   const bag=[], addBag=(n,k,p)=>{const e=bag.find(b=>b.k===k&&b.p===p); if(e) e.n+=n; else bag.push({n,k,p});};
   const food=[];
   for(const l of o.lines){
-    if(/^(bo|de)-/.test(l.id||"")){ const ch=(l.opts.find(x=>/^(Boisson|Parfum) : /.test(x))||"").replace(/^(Boisson|Parfum) : /,""); addBag(l.q,ch?(l.id==="bo-canette"?ch+" (canette)":l.n+" · "+ch):l.n,+l.u); }
+    if(/^(bo|de)-|^gift-tiramisu$/.test(l.id||"")){ const ch=(l.opts.find(x=>/^(Boisson|Parfum) : /.test(x))||"").replace(/^(Boisson|Parfum) : /,""); addBag(l.q,ch?(l.id==="bo-canette"?ch+" (canette)":l.n+" · "+ch):l.n,+l.u); }
     else food.push(l);
   }
   const lineHtml=l=>{
@@ -1937,6 +1981,13 @@ function flyToCart(srcEl,key,id){
 const T = x => `<span class="todo">${x}</span>`;
 const ALLERG = ["Gluten (pain, panure)","Crustacés","Œufs (mayonnaise, sauces)","Poissons","Arachides","Soja","Lait (fromages, sauce fromagère)","Fruits à coque (amandes…)","Céleri","Moutarde (sauces)","Graines de sésame (pain)","Sulfites","Lupin","Mollusques"];
 const LEGAL = {
+ jeu:()=>`<h2>Règlement de la roue des récompenses</h2>
+  <h3>1. Organisateur</h3><p>GOURAYA SAS, exploitant le restaurant Le Koup'Faim, 16 rue du Général de Gaulle, 59400 Cambrai, SIRET 802 633 644 00017.</p>
+  <h3>2. Participation</h3><p>Chaque visiteur du site lekoupfaim.fr peut tourner la roue une fois par appareil. La participation est gratuite ; le lot gagné ne peut être utilisé qu'avec une commande passée sur le site comprenant au moins un plat payant (sandwich, libanais, tacos, panini, burger, assiette, pain pizza, barquette ou menu enfant).</p>
+  <h3>3. Lots et chances de gain</h3><p>Il n'y a pas de perdant : chaque tour fait gagner l'un des 3 lots suivants, avec la même chance (1 sur 3) : 4 tenders, 5 nuggets, ou 1 tiramisu au choix du parfum. Le tirage est fait au hasard par le serveur du site.</p>
+  <h3>4. Utilisation</h3><p>Le lot est ajouté gratuitement à la commande, dans les ${REWARD_HOURS} heures qui suivent le tour de roue, une seule fois. Un seul lot par numéro de téléphone sur une période de ${REWARD_PHONE_DAYS} jours. Le lot n'est ni remboursable, ni échangeable contre des espèces ou un autre produit, ni utilisable au comptoir ou sur une plateforme de livraison. Si la commande est annulée, le lot peut être réutilisé tant qu'il est valable.</p>
+  <h3>5. Données</h3><p>Seuls le résultat du tirage, un code de lot et une empreinte anonymisée de l'adresse IP (pour limiter les abus) sont enregistrés, pour la durée de l'opération.</p>
+  <h3>6. Modification</h3><p>L'organisateur peut modifier ou arrêter l'opération à tout moment ; les lots déjà gagnés restent utilisables jusqu'à leur date de fin.</p>`,
  mentions:()=>`<h2>Mentions légales</h2>
   <h3>Éditeur du site</h3>
   <p>GOURAYA, SAS au capital de 1 000 €, exploitant le restaurant Le Koup'Faim<br>Siège : 16 rue du Général de Gaulle, 59400 Cambrai<br>Téléphone : 03 27 74 12 88 · E-mail : fahimnait@gmail.com<br>SIREN 802 633 644 · SIRET 802 633 644 00017 · RCS Douai 802 633 644<br>N° TVA intracommunautaire : FR07802633644<br>Code NAF : 56.10C (restauration de type rapide)<br>Directeur de la publication : M. Fahim Nait Slimane, président</p>
@@ -1985,6 +2036,61 @@ document.addEventListener("click",e=>{
 $("#legalX").onclick=closeAll;
 
 /* ---------- Navigation site / cuisine ---------- */
+/* ---------- Roue des récompenses ---------- */
+let spinning=false;
+const WHEEL_COL={tenders:["#FF7A00","#262628"],nuggets:["#FFC56B","#262628"],tiramisu:["#f1efec","#262628"]};
+function wheelSVG(){
+  const n=WHEEL.length, c=130, R=112, Ro=124, pt=(a,r=R)=>{const t=(a-90)*Math.PI/180;return (c+r*Math.cos(t)).toFixed(1)+" "+(c+r*Math.sin(t)).toFixed(1);};
+  const dots=Array.from({length:18},(_,i)=>{const t=(i*20-90)*Math.PI/180;return `<circle cx="${(c+(Ro-5)*Math.cos(t)).toFixed(1)}" cy="${(c+(Ro-5)*Math.sin(t)).toFixed(1)}" r="3" fill="${i%2?"#FFC56B":"#fff"}"/>`;}).join("");
+  const sl=WHEEL.map((k,i)=>{const [bg,fg]=WHEEL_COL[k],st=360/n,mid=(i+.5)*st;
+    return `<path d="M${c} ${c}L${pt(i*st)}A${R} ${R} 0 0 1 ${pt((i+1)*st)}Z" fill="${bg}" stroke="#1b1b1d" stroke-width="2"/><text transform="rotate(${(mid-90).toFixed(1)} ${c} ${c}) translate(${c+R-10} ${c})" text-anchor="end" dominant-baseline="middle" font-size="15" font-weight="800" fill="${fg}">${PRIZES[k].short}</text>`;}).join("");
+  return `<svg viewBox="0 0 260 268" role="img" aria-label="Roue : 4 tenders, 5 nuggets ou un tiramisu"><circle cx="${c}" cy="${c}" r="${Ro+4}" fill="#1b1b1d" stroke="#FF7A00" stroke-width="4"/>${dots}<g id="wheelG" style="transform-origin:${c}px ${c}px">${sl}</g><circle cx="${c}" cy="${c}" r="22" fill="#262628" stroke="#FF7A00" stroke-width="4"/><circle cx="${c}" cy="${c}" r="7" fill="#FF7A00"/><path d="M${c-15} 2h30l-15 28z" fill="#fff" stroke="#262628" stroke-width="3" stroke-linejoin="round"/></svg>`;
+}
+const RW_RULES=`Lot offert avec au moins un plat acheté sur le site, valable ${REWARD_HOURS} h. 1 lot par numéro de téléphone tous les ${REWARD_PHONE_DAYS} jours. <a href="#" data-legal="jeu">Règlement</a>`;
+function renderWheel(){
+  const r=myReward(), spun=LS.get("kf-spun",false), b=$("#rwBody");
+  if(r){
+    const p=PRIZES[r.prize];
+    b.innerHTML=`<h3>🎉 Bravo !</h3><p class="sub">Vous gagnez</p><div class="rw-win">${esc(p.label)}</div>
+      ${p.ch?`<label class="f" for="rwCh2">Votre parfum</label><select class="f-in" id="rwCh2">${p.ch.map(c=>`<option ${r.ch===c?"selected":""}>${esc(c)}</option>`).join("")}</select>`:""}
+      <p class="mini-note">Il est déjà dans votre panier : ajoutez un plat et commandez avant ${fmtExp(r.expires_at)}.</p>
+      <button class="btn btn-primary full" id="rwGo">Commander avec mon lot</button><p class="mini-note" style="margin-top:10px">${RW_RULES}</p>`;
+    const c=$("#rwCh2"); if(c){ if(!r.ch){r.ch=p.ch[0];LS.set("kf-reward",r);} c.onchange=()=>{r.ch=c.value;LS.set("kf-reward",r);}; }
+    $("#rwGo").onclick=()=>{ order.noGift=false; closeAll(); location.hash="#carte"; renderCart(); toast("🎁 Lot dans le panier : choisissez votre plat"); };
+  }else if(spun){
+    b.innerHTML=`<h3>🎡 Tour de roue offert !</h3><p class="sub">Vous avez déjà tourné la roue sur cet appareil.</p><p class="mini-note">${RW_RULES}</p><button class="btn btn-primary full" id="rwGo">Voir la carte</button>`;
+    $("#rwGo").onclick=()=>{closeAll();location.hash="#carte";};
+  }else{
+    b.innerHTML=`<h3>🎡 Tour de roue offert !</h3><p class="sub">Pas de perdant : 100 % gagnant !</p>
+      <div class="rw-svg">${wheelSVG()}</div>
+      <div class="rw-chips"><span>4 tenders</span><span>5 nuggets</span><span>1 tiramisu au choix</span></div>
+      <button class="btn btn-primary full" id="rwSpin">Tourner la roue</button><p class="mini-note" style="margin-top:10px">${RW_RULES}</p>`;
+    $("#rwSpin").onclick=spin;
+  }
+}
+function openWheel(){ renderWheel(); openLayer($("#rwModal")); }
+async function spin(){
+  if(spinning) return; spinning=true; const b=$("#rwSpin"); b.disabled=true; b.textContent="…";
+  try{
+    const r=await fetch("/api/spin",{method:"POST"}), d=await r.json();
+    if(!r.ok) throw new Error(d.error||"Roue indisponible");
+    const g=$("#wheelG"), deg=360*6-(d.slice+.5)*360/WHEEL.length;
+    if(g&&!matchMedia("(prefers-reduced-motion: reduce)").matches){ g.style.transition="transform 4.6s cubic-bezier(.15,.7,.15,1)"; requestAnimationFrame(()=>{g.style.transform=`rotate(${deg}deg)`;}); await new Promise(ok=>setTimeout(ok,4900)); }
+    LS.set("kf-spun",true); LS.set("kf-reward",d); order.noGift=false;
+    spinning=false; renderWheel(); renderBanner(); renderCart();
+  }catch(e){ spinning=false; toast(e.message); if(b){b.disabled=false;b.textContent="Tourner la roue";} }
+}
+function renderBanner(){
+  const bn=$("#rwBanner"), r=myReward(), spun=LS.get("kf-spun",false);
+  if(spun&&!r){ bn.hidden=true; return; }
+  bn.hidden=false;
+  bn.innerHTML=r?`🎁 <span>Votre lot : <b>${esc(PRIZES[r.prize].label)}</b><br><small>avec un plat acheté, jusqu'à ${fmtExp(r.expires_at)}</small></span><span class="go">Commander</span>`
+    :`🎡 <span><b>Tour de roue offert !</b> Pas de perdant :<br><small>4 tenders, 5 nuggets ou un tiramisu à gagner</small></span><span class="go">Tourner</span>`;
+}
+$("#rwBanner").onclick=()=>{ const r=myReward(); if(r){ location.hash="#carte"; order.noGift=false; step="cart"; renderCart(); openLayer($("#drawer")); } else openWheel(); };
+$("#rwX").onclick=closeAll;
+renderBanner();
+setTimeout(()=>{ if(!LS.get("kf-spun",false)&&!document.body.classList.contains("kitchen")&&!/[?&](pay|cuisine)=/.test(location.search)&&!/cuisine/.test(location.hash)&&!document.querySelector(".modal.on,.drawer.on")) openWheel(); },1800);
 function route(){
   if(new URLSearchParams(location.search).has("cuisine")) history.replaceState(null,"",location.pathname+"#cuisine");
   const lg=location.hash.slice(1);

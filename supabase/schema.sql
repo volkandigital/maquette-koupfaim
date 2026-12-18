@@ -143,3 +143,16 @@ revoke all on function public.report_fake(uuid) from public, anon;
 grant execute on function public.report_fake(uuid) to authenticated;
 
 alter table public.orders add column if not exists pay_with text not null default '';
+
+-- ===== Roue des récompenses : 1 tour par appareil, lot offert avec un plat (déc. 2026) =====
+alter table orders add column if not exists reward_code text;
+alter table orders add column if not exists reward_label text;
+create table if not exists rewards (
+  code text primary key, prize text not null, label text not null, slice smallint not null, ip text,
+  created_at timestamptz not null default now(), expires_at timestamptz not null,
+  used_order uuid references orders(id) on delete set null, used_at timestamptz
+);
+create index if not exists rewards_ip_idx on rewards (ip, created_at);
+create index if not exists orders_tel_reward_idx on orders (tel) where reward_code is not null;
+alter table rewards enable row level security;
+revoke all on rewards from anon, authenticated;

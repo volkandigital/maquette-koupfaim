@@ -4,6 +4,7 @@ import { json, sb, stripe } from "../../lib/server.js";
 import { sendConfirmation } from "../../lib/mail.js";
 import { quote } from "../../lib/geo.js";
 import { ipHash, checkTurnstile, checkLimits } from "../../lib/guard.js";
+import { applyReward } from "../../lib/reward.js";
 
 const cents = n => Math.round(n * 100);
 
@@ -14,6 +15,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     await checkTurnstile(env, request, body && body.ts);
     const route = body && body.mode === "delivery" ? await quote(body.address) : null;   // adresse revérifiée ici
     o = computeOrder(body, route);
+    if (body.reward) await applyReward(env, o, body.reward);   // lot de la roue, ajouté à 0 €
     if (o.pay === "cb" && !(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET)) throw new Error("Le paiement en ligne arrive bientôt : choisissez le paiement au retrait ou à la livraison");
     ip = await ipHash(request);
     await checkLimits(env, o, ip);
@@ -30,11 +32,12 @@ export async function onRequestPost({ request, env, waitUntil }) {
       } catch (e) { if (e.code !== "23505") throw e; }
     }
     if (!row) throw new Error("Numéro de commande indisponible, réessayez");
+    if (o.reward_code) await sb(env, `rewards?code=eq.${o.reward_code}`, { method: "PATCH", body: JSON.stringify({ used_order: row.id, used_at: new Date().toISOString() }) });
 
     if (o.pay !== "cb") { waitUntil(sendConfirmation(env, row)); return json({ num: row.num, token: row.token }); }
 
     const origin = new URL(request.url).origin;
-    const items = o.lines.map(l => ({
+    const items = o.lines.filter(l => l.u > 0).map(l => ({
       quantity: l.q,
       price_data: { currency: "eur", unit_amount: cents(l.u), product_data: { name: l.n, ...(l.opts.length ? { description: l.opts.join(" · ").slice(0, 500) } : {}) } },
     }));
