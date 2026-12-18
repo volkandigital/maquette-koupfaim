@@ -156,3 +156,4 @@ create index if not exists rewards_ip_idx on rewards (ip, created_at);
 create index if not exists orders_tel_reward_idx on orders (tel) where reward_code is not null;
 alter table rewards enable row level security;
 revoke all on rewards from anon, authenticated;
+grant select, insert, update, delete on rewards to service_role;
