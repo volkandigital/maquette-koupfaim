@@ -5,12 +5,12 @@ import { ipHash } from "../../lib/guard.js";
 import { newCode, spinSlice, publicReward } from "../../lib/reward.js";
 
 export async function onRequestPost({ request, env }) {
-  if (Date.now() >= Date.parse(M.REWARD_END)) return json({ error: "Le jeu de la roue est terminé, merci à tous les participants !" }, 410);
+  if (M.REWARD_END && Date.now() >= Date.parse(M.REWARD_END)) return json({ error: "Le jeu de la roue est terminé, merci à tous les participants !" }, 410);
   try {
     const ip = await ipHash(request);
-    const since = new Date(Date.now() - 864e5).toISOString();
+    const since = new Date(Date.now() - 3600e3).toISOString();  // anti-robot : 20 tours / heure / connexion
     const recent = await sb(env, `rewards?ip=eq.${ip}&created_at=gte.${since}&select=code`, { headers: { prefer: "" } });
-    if (recent.length >= 5) return json({ error: "Vous avez déjà tourné la roue aujourd'hui" }, 429);
+    if (recent.length >= 20) return json({ error: "Trop de tours d'un coup : réessayez dans un moment" }, 429);
     const slice = spinSlice(), prize = M.WHEEL[slice];
     const expires_at = new Date(Date.now() + M.REWARD_HOURS * 3600e3).toISOString();
     for (let i = 0; i < 5; i++) {

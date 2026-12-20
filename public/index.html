@@ -827,11 +827,11 @@ const SERVICE_FEE = 1.00;   /* frais de service : toute commande passée sur le 
 const PAY_WITH = ["Espèces","Carte bancaire","Ticket restaurant","Chèques vacances"];  /* paiement à la réception */
 const PAY_DISCOUNT = 1.00;  /* réduction : paiement au comptoir / à la livraison (espèces ou TPE) */
 const payDiscount = () => cart.length && order.pay==="boutique" ? Math.min(PAY_DISCOUNT, subtotal()) : 0;
-/* Roue des récompenses : 1 tour offert par appareil, pas de perdant (3 lots, chances égales).
+/* Roue des récompenses : tours illimités (un nouveau tour dès que le lot est utilisé ou expiré), pas de perdant (3 lots, chances égales).
    Le lot gagné est ajouté gratuitement à une commande passée sur le site, avec au moins un plat payant,
-   dans les REWARD_HOURS heures. 1 lot par numéro de téléphone tous les REWARD_PHONE_DAYS jours. */
+   dans les REWARD_HOURS heures, 1 lot par commande. */
 const REWARD_HOURS = 32, REWARD_PHONE_DAYS = 30;
-const REWARD_END = "2026-12-20T22:00:00+01:00";  /* fin du jeu : plus de tours après (les lots gagnés restent valables) */
+const REWARD_END = null;  /* date de fin du jeu (ex. "2027-01-31T22:00:00+01:00"), null = pas de fin */
 const PRIZES = {
   tenders:  {label:"4 tenders offerts", short:"4 tenders", line:"4 tenders"},
   nuggets:  {label:"5 nuggets offerts", short:"5 nuggets", line:"5 nuggets"},
@@ -1984,10 +1984,10 @@ const ALLERG = ["Gluten (pain, panure)","Crustacés","Œufs (mayonnaise, sauces)
 const LEGAL = {
  jeu:()=>`<h2>Règlement de la roue des récompenses</h2>
   <h3>1. Organisateur</h3><p>GOURAYA SAS, exploitant le restaurant Le Koup'Faim, 16 rue du Général de Gaulle, 59400 Cambrai, SIRET 802 633 644 00017.</p>
-  <h3>2. Durée</h3><p>Le jeu se termine le dimanche 20 décembre 2026 à 22 h : aucun tour de roue n'est possible après. Les lots déjà gagnés restent utilisables jusqu'à leur date de fin.</p>
-  <h3>3. Participation</h3><p>Chaque visiteur du site lekoupfaim.fr peut tourner la roue une fois par appareil. La participation est gratuite ; le lot gagné ne peut être utilisé qu'avec une commande passée sur le site comprenant au moins un plat payant (sandwich, libanais, tacos, panini, burger, assiette, pain pizza, barquette ou menu enfant).</p>
+  <h3>2. Durée</h3><p>Le jeu n'a pas de date de fin fixée. L'organisateur peut y mettre fin à tout moment ; les lots déjà gagnés restent alors utilisables jusqu'à leur date de fin.</p>
+  <h3>3. Participation</h3><p>Chaque visiteur du site lekoupfaim.fr peut tourner la roue gratuitement, autant de fois qu'il le souhaite : un nouveau tour est possible dès que le lot précédent a été utilisé ou a expiré ; le lot gagné ne peut être utilisé qu'avec une commande passée sur le site comprenant au moins un plat payant (sandwich, libanais, tacos, panini, burger, assiette, pain pizza, barquette ou menu enfant).</p>
   <h3>4. Lots et chances de gain</h3><p>Il n'y a pas de perdant : chaque tour fait gagner l'un des 3 lots suivants, avec la même chance (1 sur 3) : 4 tenders, 5 nuggets, ou 1 tiramisu au choix du parfum. Le tirage est fait au hasard par le serveur du site.</p>
-  <h3>5. Utilisation</h3><p>Le lot est ajouté gratuitement à la commande, dans les ${REWARD_HOURS} heures qui suivent le tour de roue, une seule fois. Un seul lot par numéro de téléphone sur une période de ${REWARD_PHONE_DAYS} jours. Le lot n'est ni remboursable, ni échangeable contre des espèces ou un autre produit, ni utilisable au comptoir ou sur une plateforme de livraison. Si la commande est annulée, le lot peut être réutilisé tant qu'il est valable.</p>
+  <h3>5. Utilisation</h3><p>Le lot est ajouté gratuitement à la commande, dans les ${REWARD_HOURS} heures qui suivent le tour de roue, une seule fois, à raison d'un lot par commande. Le lot n'est ni remboursable, ni échangeable contre des espèces ou un autre produit, ni utilisable au comptoir ou sur une plateforme de livraison. Si la commande est annulée, le lot peut être réutilisé tant qu'il est valable.</p>
   <h3>6. Données</h3><p>Seuls le résultat du tirage, un code de lot et une empreinte anonymisée de l'adresse IP (pour limiter les abus) sont enregistrés, pour la durée de l'opération.</p>
   <h3>7. Modification</h3><p>L'organisateur peut modifier ou arrêter l'opération à tout moment ; les lots déjà gagnés restent utilisables jusqu'à leur date de fin.</p>`,
  mentions:()=>`<h2>Mentions légales</h2>
@@ -2048,8 +2048,8 @@ function wheelSVG(){
     return `<path d="M${c} ${c}L${pt(i*st)}A${R} ${R} 0 0 1 ${pt((i+1)*st)}Z" fill="${bg}" stroke="#1b1b1d" stroke-width="2"/><text transform="rotate(${(mid-90).toFixed(1)} ${c} ${c}) translate(${c+R-10} ${c})" text-anchor="end" dominant-baseline="middle" font-size="15" font-weight="800" fill="${fg}">${PRIZES[k].short}</text>`;}).join("");
   return `<svg viewBox="0 0 260 268" role="img" aria-label="Roue : 4 tenders, 5 nuggets ou un tiramisu"><circle cx="${c}" cy="${c}" r="${Ro+4}" fill="#1b1b1d" stroke="#FF7A00" stroke-width="4"/>${dots}<g id="wheelG" style="transform-origin:${c}px ${c}px">${sl}</g><circle cx="${c}" cy="${c}" r="22" fill="#262628" stroke="#FF7A00" stroke-width="4"/><circle cx="${c}" cy="${c}" r="7" fill="#FF7A00"/><path d="M${c-15} 2h30l-15 28z" fill="#fff" stroke="#262628" stroke-width="3" stroke-linejoin="round"/></svg>`;
 }
-const RW_RULES=`Lot offert avec au moins un plat acheté sur le site, valable ${REWARD_HOURS} h. 1 lot par numéro de téléphone tous les ${REWARD_PHONE_DAYS} jours. <a href="#" data-legal="jeu">Règlement</a>`;
-const wheelOn=()=>Date.now()<Date.parse(REWARD_END);
+const RW_RULES=`Lot offert avec au moins un plat acheté sur le site, valable ${REWARD_HOURS} h, 1 lot par commande. Rejouez après chaque commande ! <a href="#" data-legal="jeu">Règlement</a>`;
+const wheelOn=()=>!REWARD_END||Date.now()<Date.parse(REWARD_END);
 function renderWheel(){
   const r=myReward(), spun=LS.get("kf-spun",false), b=$("#rwBody");
   if(r){
@@ -2062,9 +2062,6 @@ function renderWheel(){
     $("#rwGo").onclick=()=>{ order.noGift=false; closeAll(); location.hash="#carte"; renderCart(); toast("🎁 Lot dans le panier : choisissez votre plat"); };
   }else if(!wheelOn()){
     b.innerHTML=`<h3>🎡 Le jeu est terminé</h3><p class="sub">Merci à tous les participants !</p><button class="btn btn-primary full" id="rwGo">Voir la carte</button>`;
-    $("#rwGo").onclick=()=>{closeAll();location.hash="#carte";};
-  }else if(spun){
-    b.innerHTML=`<h3>🎡 Tour de roue offert !</h3><p class="sub">Vous avez déjà tourné la roue sur cet appareil.</p><p class="mini-note">${RW_RULES}</p><button class="btn btn-primary full" id="rwGo">Voir la carte</button>`;
     $("#rwGo").onclick=()=>{closeAll();location.hash="#carte";};
   }else{
     b.innerHTML=`<h3>🎡 Tour de roue offert !</h3><p class="sub">Pas de perdant : 100 % gagnant !</p>
@@ -2088,7 +2085,7 @@ async function spin(){
 }
 function renderBanner(){
   const bn=$("#rwBanner"), r=myReward(), spun=LS.get("kf-spun",false);
-  if(!r&&(spun||!wheelOn())){ bn.hidden=true; return; }
+  if(!r&&!wheelOn()){ bn.hidden=true; return; }
   bn.hidden=false;
   bn.innerHTML=r?`🎁 <span>Votre lot : <b>${esc(PRIZES[r.prize].label)}</b><br><small>avec un plat acheté, jusqu'à ${fmtExp(r.expires_at)}</small></span><span class="go">Commander</span>`
     :`🎡 <span><b>Tour de roue offert !</b> Pas de perdant :<br><small>4 tenders, 5 nuggets ou un tiramisu à gagner</small></span><span class="go">Tourner</span>`;
@@ -2096,7 +2093,7 @@ function renderBanner(){
 $("#rwBanner").onclick=()=>{ const r=myReward(); if(r){ location.hash="#carte"; order.noGift=false; step="cart"; renderCart(); openLayer($("#drawer")); } else openWheel(); };
 $("#rwX").onclick=closeAll;
 renderBanner();
-setTimeout(()=>{ if(wheelOn()&&!LS.get("kf-spun",false)&&!document.body.classList.contains("kitchen")&&!/[?&](pay|cuisine)=/.test(location.search)&&!/cuisine/.test(location.hash)&&!document.querySelector(".modal.on,.drawer.on")) openWheel(); },1800);
+setTimeout(()=>{ let seen=false; try{seen=sessionStorage.getItem("kf-rw-seen");sessionStorage.setItem("kf-rw-seen","1");}catch(e){} if(wheelOn()&&!seen&&!myReward()&&!document.body.classList.contains("kitchen")&&!/[?&](pay|cuisine)=/.test(location.search)&&!/cuisine/.test(location.hash)&&!document.querySelector(".modal.on,.drawer.on")) openWheel(); },1800);
 function route(){
   if(new URLSearchParams(location.search).has("cuisine")) history.replaceState(null,"",location.pathname+"#cuisine");
   const lg=location.hash.slice(1);
