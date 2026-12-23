@@ -28,7 +28,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     for (let i = 0; i < 5 && !row; i++) {
       const num = "KF-" + (1000 + Math.floor(Math.random() * 9000));
       try {
-        [row] = await sb(env, "orders", { method: "POST", body: JSON.stringify({ ...o, ip, num, status: o.pay === "cb" ? "attente_paiement" : "recue" }) });
+        [row] = await sb(env, "orders", { method: "POST", body: JSON.stringify({ ...o, ip, num, status: o.pay === "cb" ? "attente_paiement" : "a_valider" }) });
       } catch (e) { if (e.code !== "23505") throw e; }
     }
     if (!row) throw new Error("Numéro de commande indisponible, réessayez");

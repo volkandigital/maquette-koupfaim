@@ -389,6 +389,34 @@ footer a{color:inherit}
 .kv-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:18px 22px}
 .kv-col h2{font-family:var(--display);font-weight:800;font-size:16px;letter-spacing:-.5px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
 .kv-col h2 em{font-style:normal;font-family:var(--body);font-size:12px;background:#333335;border-radius:99px;padding:2px 9px}
+/* Pop-up « Nouvelle commande » à valider (écran cuisine) */
+.ko{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;animation:koBg 1s infinite alternate}
+.ko[hidden]{display:none}
+@keyframes koBg{from{background:rgba(10,10,12,.93)}to{background:rgba(120,40,0,.93)}}
+.ko-box{width:min(920px,94vw);max-height:94vh;background:#1d1d20;border:4px solid #FF7A00;border-radius:22px;box-shadow:0 0 0 8px rgba(255,122,0,.25),0 30px 80px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden;color:#fff}
+.ko-h{background:#FF7A00;color:#1d1d20;padding:14px 22px;display:flex;align-items:center;gap:14px}
+.ko-h b{font-size:34px;font-weight:900;font-style:italic;letter-spacing:-1px;flex:1}
+.ko-bell{font-size:40px;animation:koRing .5s infinite}
+@keyframes koRing{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(18deg)}}
+.ko-q{background:#1d1d20;color:#FF7A00;font-weight:800;padding:6px 12px;border-radius:999px;font-size:15px}
+.ko-b{padding:18px 24px;display:grid;grid-template-columns:1.1fr 1fr;gap:22px;overflow:auto}
+.ko-num{font-size:56px;font-weight:900;line-height:1}
+.ko-tags{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.ko-tags span{background:#2c2c30;padding:6px 12px;border-radius:999px;font-weight:800;font-size:16px}
+.ko-tags .del{background:#3b82f6}.ko-tags .when{background:#FFC56B;color:#1d1d20}
+.ko-meta{font-size:17px;line-height:1.55;color:#ddd}.ko-meta b{color:#fff}.ko-meta a{color:inherit}
+.ko-l{list-style:none;margin:0;padding:0;font-size:19px}
+.ko-l li{padding:8px 0;border-bottom:1px solid #333}
+.ko-l small{display:block;color:#aaa;font-size:14px}
+.ko-tot{display:flex;justify-content:space-between;font-size:22px;font-weight:900;margin-top:10px}
+.ko-note{background:#3a2a14;border-left:4px solid #FFC56B;padding:8px 12px;border-radius:8px;margin-top:10px;font-size:16px}
+.ko-a{display:grid;grid-template-columns:1fr 2fr;gap:14px;padding:16px 24px 22px}
+.ko-a button{border:0;border-radius:16px;font:inherit;font-weight:900;font-size:26px;padding:22px;cursor:pointer}
+.ko-a button:disabled{opacity:.5}
+.ko-ok{background:#22c55e;color:#06210f}.ko-no{background:#3a1f1f;color:#ff8a80;border:3px solid #ff5a4f!important}
+.ko-back{background:#2c2c30;color:#fff;border:3px solid #666!important}.ko-kill{background:#ef4444;color:#fff}
+.ko-hint{text-align:center;color:#aaa;font-size:14px;padding:0 10px 14px}
+@media (max-width:760px){.ko-b{grid-template-columns:1fr}.ko-h b{font-size:24px}.ko-num{font-size:40px}.ko-a button{font-size:20px;padding:16px}}
 .kcard{background:#2a2a2c;border:1px solid #3A3A3A;border-radius:14px;padding:14px;margin-bottom:12px}
 .kcard.new{border-color:var(--flame);animation:flash 1.2s 3}
 @keyframes flash{50%{box-shadow:0 0 0 4px rgba(255,122,0,.35)}}
@@ -712,6 +740,7 @@ footer .logo{width:max-content}
     <p id="kvErr" class="warn" hidden></p>
   </form>
   <div class="kv-cols" id="kvCols"></div>
+  <div class="ko" id="kvPop" hidden role="alertdialog" aria-live="assertive"></div>
   <div class="kv-hist" id="kvHist" hidden>
     <div class="kh-bar"><button class="kv-btn" data-hd="-1">◀</button><input type="date" id="khDate"><button class="kv-btn" data-hd="1">▶</button><button class="kv-btn" data-hd="0">Aujourd'hui</button></div>
     <div class="kh-sum" id="khSum"></div>
@@ -833,7 +862,7 @@ const payDiscount = () => cart.length && order.pay==="boutique" ? Math.min(PAY_D
 const REWARD_HOURS = 32, REWARD_PHONE_DAYS = 30;
 const REWARD_END = null;  /* date de fin du jeu (ex. "2027-01-31T22:00:00+01:00"), null = pas de fin */
 const PRIZES = {
-  tenders:  {label:"4 tenders offerts", short:"4 tenders", line:"4 tenders"},
+  tenders:  {label:"3 tenders offerts", short:"3 tenders", line:"3 tenders"},
   nuggets:  {label:"5 nuggets offerts", short:"5 nuggets", line:"5 nuggets"},
   tiramisu: {label:"1 tiramisu au choix offert", short:"Tiramisu", line:"Tiramisu", ch:["Oreo","Chocolat Daim","Spéculoos caramel"]},
 };
@@ -1459,8 +1488,8 @@ async function place(){
 
 /* ---------- Suivi de commande ---------- */
 const STEPS = {
-  collect:[["recue","Commande reçue","Le restaurant a bien reçu votre commande"],["preparation","En préparation","Ça grille !"],["prete","Prête à récupérer","Au 16 rue du Général de Gaulle"],["terminee","Récupérée","Bon appétit 😋"]],
-  delivery:[["recue","Commande reçue","Le restaurant a bien reçu votre commande"],["preparation","En préparation","Ça grille !"],["livraison","En livraison","Votre livreur est en route"],["terminee","Livrée","Bon appétit 😋"]],
+  collect:[["a_valider","Commande envoyée","En attente de confirmation du restaurant"],["recue","Commande acceptée","Le restaurant a accepté votre commande"],["preparation","En préparation","Ça grille !"],["prete","Prête à récupérer","Au 16 rue du Général de Gaulle"],["terminee","Récupérée","Bon appétit 😋"]],
+  delivery:[["a_valider","Commande envoyée","En attente de confirmation du restaurant"],["recue","Commande acceptée","Le restaurant a accepté votre commande"],["preparation","En préparation","Ça grille !"],["livraison","En livraison","Votre livreur est en route"],["terminee","Livrée","Bon appétit 😋"]],
 };
 let tracked=LS.get("kf-track",null);   /* dernière réponse du serveur pour la commande en cours */
 const activeOrder=()=>LS.get("kf-active-t",null)&&tracked?tracked:null;
@@ -1474,7 +1503,8 @@ async function refreshTrack(){
     updateTrackBtn(); if(step==="done"&&$("#drawer").classList.contains("on")) renderTrack();
   }catch(e){}
 }
-setInterval(()=>{ const o=activeOrder(); if(LS.get("kf-active-t",null)&&(!o||!["terminee","annulee"].includes(o.status))&&!document.hidden) refreshTrack(); },15000);
+setInterval(()=>{ const o=activeOrder(); if(LS.get("kf-active-t",null)&&(!o||!["terminee","annulee","refusee"].includes(o.status))&&!document.hidden) refreshTrack(); },15000);
+setInterval(()=>{ const o=activeOrder(); if(o&&o.status==="a_valider"&&!document.hidden) refreshTrack(); },5000);
 /* Retour de Stripe */
 (function(){
   const u=new URL(location.href), ok=u.searchParams.get("suivi"), ko=u.searchParams.get("annule");
@@ -1488,18 +1518,18 @@ setInterval(()=>{ const o=activeOrder(); if(LS.get("kf-active-t",null)&&(!o||!["
 function renderTrack(){
   const o=activeOrder();
   if(!o){ if(LS.get("kf-active-t",null)){ $("#dTitle").textContent="Suivi de commande"; $("#dBody").innerHTML=`<div class="track"><h4>Chargement…</h4></div>`; $("#dFoot").innerHTML=""; return; } step="cart"; return renderStepCart(); }
-  if(o.status==="attente_paiement"||o.status==="annulee"){
+  if(o.status==="attente_paiement"||o.status==="annulee"||o.status==="refusee"){
     $("#dTitle").textContent="Suivi de commande";
-    $("#dBody").innerHTML=`<div class="track"><h4>${o.status==="annulee"?"Commande annulée":"Paiement en cours de confirmation…"}</h4><div class="num">${o.num}</div><p class="mini-note" style="text-align:center">${o.status==="annulee"?"Le paiement n'a pas abouti : aucune somme n'a été prélevée.":"Cela prend quelques secondes. Cette page se met à jour toute seule."}</p></div>`;
+    $("#dBody").innerHTML=`<div class="track"><h4>${o.status==="refusee"?"Commande refusée":o.status==="annulee"?"Commande annulée":"Paiement en cours de confirmation…"}</h4><div class="num">${o.num}</div><p class="mini-note" style="text-align:center">${o.status==="refusee"?`Désolé, le restaurant ne peut pas prendre votre commande pour le moment.${o.pay==="cb"&&o.paid?" Vous êtes remboursé sur votre carte (sous quelques jours selon votre banque).":""} Appelez-nous au <a href="tel:+33327741288">03 27 74 12 88</a> si besoin.`:o.status==="annulee"?"Le paiement n'a pas abouti : aucune somme n'a été prélevée.":"Cela prend quelques secondes. Cette page se met à jour toute seule."}</p></div>`;
     $("#dFoot").innerHTML=`<button class="btn btn-primary full" id="again">Retour à la carte</button>`;
-    $("#again").onclick=()=>{ if(o.status==="annulee"){LS.set("kf-active-t",null);tracked=null;} step="cart"; closeAll(); renderCart(); };
+    $("#again").onclick=()=>{ if(o.status==="annulee"||o.status==="refusee"){LS.set("kf-active-t",null);tracked=null;} step="cart"; closeAll(); renderCart(); };
     if(o.status==="attente_paiement") setTimeout(refreshTrack,3000);
     return;
   }
   const st=STEPS[o.mode], idx=st.findIndex(s=>s[0]===o.status);
   $("#dTitle").textContent="Suivi de commande";
   $("#dBody").innerHTML=`<div class="track">
-    <h4>${o.status==="terminee"?"Merci et bon appétit !":o.pre?"Précommande enregistrée":"Commande envoyée 🎉"}</h4>
+    <h4>${o.status==="terminee"?"Merci et bon appétit !":o.status==="a_valider"?"⏳ En attente de confirmation du restaurant":o.pre?"Précommande acceptée ✅":"Commande acceptée ✅"}</h4>
     <div class="when">${o.mode==="delivery"?"Livraison prévue":"Retrait prévu"} : <b>${esc(o.when)}</b></div>
     <div class="num">${o.num}</div>
     <p class="mini-note" style="text-align:center;margin:-4px 0 10px">${o.pay==="cb"?"✅ Payé en ligne":`💶 À régler ${o.mode==="delivery"?"à la livraison":"au retrait"} : ${eur(o.total)}${o.pay_with?" · "+esc(o.pay_with):""}`}</p>
@@ -1517,7 +1547,7 @@ function renderTrack(){
 }
 function updateTrackBtn(){
   const o=activeOrder(), b=$("#trackBtn");
-  const show=o&&!["terminee","annulee"].includes(o.status);
+  const show=o&&!["terminee","annulee","refusee"].includes(o.status);
   b.classList.toggle("show",!!show); if(show) $("#trackNum").textContent=o.num;
 }
 $("#trackBtn").onclick=()=>{step="done";renderCart();openLayer($("#drawer"));};
@@ -1545,11 +1575,63 @@ function beep(){
   }catch(e){}
 }
 let acked=new Set(LS.get("kf-acked",[]));
-const unacked=()=>kOrders.filter(o=>o.status==="recue"&&!acked.has(o.id)&&Date.now()-new Date(o.created_at)<30*60e3);
+const pending=()=>kOrders.filter(o=>o.status==="a_valider");
+const unacked=()=>[];  /* remplacé par le pop-up : la sonnerie suit les commandes à valider */
 function ackAll(){ if(!unacked().length) return; kOrders.filter(o=>o.status==="recue").forEach(o=>acked.add(o.id)); LS.set("kf-acked",[...acked].slice(-300)); }
-setInterval(()=>{ if(sound&&document.body.classList.contains("kitchen")&&!document.hidden&&unacked().length) beep(); },5000);
+setInterval(()=>{ if(document.body.classList.contains("kitchen")&&!$("#kvPop").hidden) beep(); },4000);
 addEventListener("pointerdown",()=>{ if(document.body.classList.contains("kitchen")) ackAll(); },true);
 const NEXT = {recue:["preparation","Lancer la préparation"], preparation:[null,""], prete:["terminee","Récupérée ✓"], livraison:["terminee","Livrée ✓"]};
+/* Pop-up plein écran : chaque nouvelle commande doit être acceptée ou refusée (sonnerie tant qu'elle attend) */
+let popConfirm=null, popBusy=false;
+function renderPop(){
+  const box=$("#kvPop"), list=pending(), o=list[0];
+  if(!o||!$("#kvLogin").hidden){ box.hidden=true; box.innerHTML=""; popConfirm=null; return; }
+  box.hidden=false;
+  const more=list.length>1?`<span class="ko-q">+${list.length-1} autre${list.length>2?"s":""} en attente</span>`:"";
+  if(popConfirm===o.id){
+    box.innerHTML=`<div class="ko-box"><div class="ko-h"><span class="ko-bell">🔔</span><b>REFUSER ?</b>${more}</div>
+      <div class="ko-b"><div style="grid-column:1/-1;text-align:center;padding:30px 0"><div class="ko-num" style="font-size:40px">Refuser la commande N° ${esc(o.num)} ?</div>
+      <p class="ko-meta" style="margin-top:14px">Le client sera prévenu que sa commande est refusée${o.pay==="cb"&&o.paid?" et remboursé automatiquement sur sa carte":""}.</p></div></div>
+      <div class="ko-a"><button class="ko-back" data-pop="back">← Retour</button><button class="ko-kill" data-pop="refuse" data-id="${o.id}" ${popBusy?"disabled":""}>✖ Oui, refuser</button></div></div>`;
+    return;
+  }
+  const d=new Date(o.created_at);
+  box.innerHTML=`<div class="ko-box"><div class="ko-h"><span class="ko-bell">🔔</span><b>NOUVELLE COMMANDE</b>${more}</div>
+    <div class="ko-b"><div>
+      <div class="ko-num">N° ${esc(o.num)}</div>
+      <div class="ko-tags"><span class="${o.mode==="delivery"?"del":""}">${o.mode==="delivery"?"🛵 Livraison":"🥡 À emporter"}</span><span class="when">⏰ ${o.pre?"PRÉCOMMANDE · ":""}Pour ${esc(o.when_label)}</span><span>${o.pay==="cb"?"💳 Payée en ligne":"💶 À régler"+(o.pay_with?" · "+esc(o.pay_with):"")}</span></div>
+      <div class="ko-meta">Reçue à ${fmtMin(d.getHours()*60+d.getMinutes())}<br><b>${esc(o.name)}</b> · <a href="tel:${esc(o.tel.replace(/\s/g,""))}">${esc(o.tel)}</a>${o.address?`<br>📍 ${esc(o.address)}${o.addr2?" · "+esc(o.addr2):""}${o.zone?" · "+esc(o.zone):""}`:""}</div>
+      ${o.note?`<div class="ko-note">📝 ${esc(o.note)}</div>`:""}
+    </div><div>
+      <ul class="ko-l">${o.lines.map(l=>`<li${l.u>0?"":` style="color:#FFC56B"`}><b>${l.q} × ${esc(l.n)}</b>${l.opts.length?`<small>${esc(l.opts.join(" · "))}</small>`:""}</li>`).join("")}</ul>
+      <div class="ko-tot"><span>Total</span><span>${eur(+o.total)}</span></div>
+    </div></div>
+    <div class="ko-a"><button class="ko-no" data-pop="ask" data-id="${o.id}">✖ Refuser</button><button class="ko-ok" data-pop="accept" data-id="${o.id}" ${popBusy?"disabled":""}>✔ Accepter la commande</button></div>
+    <div class="ko-hint">${sound?"":"🔕 Touchez l'écran une fois pour autoriser la sonnerie · "}Le client voit « En attente de confirmation du restaurant » tant que vous n'avez pas répondu.</div></div>`;
+}
+$("#kvPop").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-pop]"); if(!b||popBusy) return;
+  const act=b.dataset.pop, id=b.dataset.id;
+  if(act==="ask"){ popConfirm=id; return renderPop(); }
+  if(act==="back"){ popConfirm=null; return renderPop(); }
+  popBusy=true; renderPop();
+  try{
+    const c=await getSb();
+    if(act==="accept"){
+      const {error}=await c.from("orders").update({status:"recue"}).eq("id",id).eq("status","a_valider");
+      if(error) throw new Error(error.message);
+      toast("✅ Commande acceptée");
+    }else{
+      const {data:{session}}=await c.auth.getSession();
+      const r=await fetch("/api/refuse",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+(session&&session.access_token)},body:JSON.stringify({id})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.error||"Refus impossible");
+      toast(d.warning||"Commande refusée");
+    }
+    popConfirm=null;
+  }catch(err){ toast("Erreur : "+err.message); }
+  popBusy=false; await loadKitchen();
+});
 function nextOf(o){ if(o.status==="preparation") return o.mode==="delivery"?["livraison","Partie en livraison 🛵"]:["prete","Prête ✓"]; return NEXT[o.status]||[null,""]; }
 async function getSb(){
   if(sbc) return sbc;
@@ -1568,13 +1650,13 @@ async function kitchenStart(){
 }
 async function loadKitchen(){
   const c=await getSb(), since=new Date(Date.now()-36*3600e3).toISOString();
-  const {data,error}=await c.from("orders").select("*").gte("created_at",since).not("status","in","(attente_paiement,annulee,terminee)").order("created_at");
+  const {data,error}=await c.from("orders").select("*").gte("created_at",since).not("status","in","(attente_paiement,annulee,refusee,terminee)").order("created_at");
   if(error){ $("#kvInfo").textContent="⚠️ Accès refusé ou connexion perdue : "+error.message; return; }
   const first=!knownNew;
-  if(first) knownNew=new Set(data.filter(o=>o.status==="recue").map(o=>o.id));
-  const fresh=first?[]:data.filter(o=>o.status==="recue"&&!knownNew.has(o.id));
+  if(first) knownNew=new Set(data.filter(o=>o.status==="a_valider").map(o=>o.id));
+  const fresh=first?[]:data.filter(o=>o.status==="a_valider"&&!knownNew.has(o.id));
   kOrders=data;
-  if(fresh.length){ fresh.forEach(o=>{knownNew.add(o.id);flashNew.add(o.id);}); if(sound) beep(); }
+  if(fresh.length){ fresh.forEach(o=>{knownNew.add(o.id);flashNew.add(o.id);}); beep(); }
   renderKitchen(); loadCA();
   /* Impression auto : toute commande reçue non encore imprimée sur cette tablette (une à la fois :
      PassPRNT ramène ensuite sur l'écran cuisine, qui imprime la suivante) */
@@ -1586,7 +1668,7 @@ let caT=0;
 async function loadCA(){
   if(Date.now()-caT<20000) return; caT=Date.now();
   const d=new Date(); d.setHours(0,0,0,0);
-  const c=await getSb(), {data,error}=await c.from("orders").select("total,pay,pay_with,status").gte("created_at",d.toISOString()).not("status","in","(attente_paiement,annulee)");
+  const c=await getSb(), {data,error}=await c.from("orders").select("total,pay,pay_with,status").gte("created_at",d.toISOString()).not("status","in","(attente_paiement,annulee,refusee,a_valider)");
   if(error) return;
   const sum=a=>a.reduce((t,o)=>t+Number(o.total),0), site=data.filter(o=>o.pay==="cb"), rec=data.filter(o=>o.pay!=="cb");
   const esp=rec.filter(o=>o.pay_with==="Espèces"), autres=rec.filter(o=>o.pay_with!=="Espèces");
@@ -1697,6 +1779,7 @@ function renderKitchen(){
   $("#kvInfo").innerHTML=!autoPrint?`<b style="color:#ff6b5b">⚠️ Impression auto désactivée sur cette tablette : les tickets ne sortiront pas tout seuls. Touchez « 🖨 Impression auto ».</b>`
     :!sound?`<b style="color:#ffb347">🔕 Bip désactivé : touchez « 🔔 Activer le bip » pour entendre les nouvelles commandes.</b>`
     :"Les commandes en ligne arrivent ici en direct. Laissez cette page ouverte.";
+  renderPop();
   const orders=kOrders;
   const cols=[["🔔 Nouvelles",["recue"]],["🔥 En préparation",["preparation"]],["✅ Prêtes / en livraison",["prete","livraison"]]];
   $("#kvCols").innerHTML=cols.map(([t,sts])=>{
@@ -1738,7 +1821,7 @@ $("#kvLogin").addEventListener("submit",async e=>{
 });
 $("#kvOut").onclick=async()=>{ const c=await getSb(); await c.auth.signOut(); if(kChan){c.removeChannel(kChan);kChan=null;} kOrders=[]; knownNew=null; kitchenStart(); };
 /* Historique des commandes (par jour) */
-const ST_LBL={attente_paiement:"Paiement non abouti",recue:"Reçue",preparation:"En préparation",prete:"Prête",livraison:"En livraison",terminee:"Terminée",annulee:"Annulée"};
+const ST_LBL={attente_paiement:"Paiement non abouti",recue:"Reçue",preparation:"En préparation",prete:"Prête",livraison:"En livraison",terminee:"Terminée",annulee:"Annulée",a_valider:"À valider",refusee:"Refusée"};
 let hOrders=[];
 const dayStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 async function loadHist(){
@@ -1748,12 +1831,12 @@ async function loadHist(){
   const c=await getSb(), {data,error}=await c.from("orders").select("*").gte("created_at",from.toISOString()).lt("created_at",to.toISOString()).order("created_at",{ascending:false});
   if(error){ $("#khList").innerHTML=`<div class="kv-empty">⚠️ ${esc(error.message)}</div>`; return; }
   hOrders=data;
-  const ok=data.filter(o=>!["annulee","attente_paiement"].includes(o.status)), sum=a=>a.reduce((t,o)=>t+Number(o.total),0);
+  const ok=data.filter(o=>!["annulee","attente_paiement","refusee","a_valider"].includes(o.status)), sum=a=>a.reduce((t,o)=>t+Number(o.total),0);
   const byPay={}; ok.forEach(o=>{ const k=o.pay==="cb"?"Carte en ligne":(o.pay_with||"À la réception"); byPay[k]=(byPay[k]||0)+Number(o.total); });
   $("#khSum").innerHTML=`<div><b>${ok.length}</b>commandes</div><div><b>${eur(sum(ok))}</b>chiffre d'affaires</div><div><b>${ok.length?eur(sum(ok)/ok.length):"–"}</b>panier moyen</div><div><b>${ok.filter(o=>o.mode==="delivery").length} / ${ok.filter(o=>o.mode!=="delivery").length}</b>livraison / emporter</div>`
     +Object.entries(byPay).map(([k,v])=>`<div><b>${eur(v)}</b>${esc(k)}</div>`).join("")
     +(data.length>ok.length?`<div><b>${data.length-ok.length}</b>annulées / non payées</div>`:"");
-  $("#khList").innerHTML=data.length?data.map(o=>{ const d=new Date(o.created_at), x=["annulee","attente_paiement"].includes(o.status);
+  $("#khList").innerHTML=data.length?data.map(o=>{ const d=new Date(o.created_at), x=["annulee","attente_paiement","refusee"].includes(o.status);
     return `<details class="kh-row ${x?"kx":""}"><summary><b>${esc(o.num)}</b><span>${fmtMin(d.getHours()*60+d.getMinutes())}</span><span>${esc(o.name)}</span><span class="h2">${o.mode==="delivery"?"🛵 Livraison":"🥡 Emporter"}</span><span class="h2">${o.pay==="cb"?"💳 Payé en ligne":"💶 "+esc(o.pay_with||"À la réception")}</span><span class="t">${eur(Number(o.total))}</span></summary>
       <div class="kh-det"><span class="kh-st">${ST_LBL[o.status]||o.status}</span> · Pour ${esc(o.when_label)} · <a href="tel:${esc(o.tel.replace(/\s/g,""))}" style="color:inherit">${esc(o.tel)}</a>${o.address?" · "+esc(o.address):""}
       <ul>${o.lines.map(l=>`<li><b>${l.q} × ${esc(l.n)}</b> · ${eur(l.u*l.q)}${l.opts.length?`<small>${esc(l.opts.join(" · "))}</small>`:""}</li>`).join("")}</ul>
@@ -1986,7 +2069,7 @@ const LEGAL = {
   <h3>1. Organisateur</h3><p>GOURAYA SAS, exploitant le restaurant Le Koup'Faim, 16 rue du Général de Gaulle, 59400 Cambrai, SIRET 802 633 644 00017.</p>
   <h3>2. Durée</h3><p>Le jeu n'a pas de date de fin fixée. L'organisateur peut y mettre fin à tout moment ; les lots déjà gagnés restent alors utilisables jusqu'à leur date de fin.</p>
   <h3>3. Participation</h3><p>Chaque visiteur du site lekoupfaim.fr peut tourner la roue gratuitement, autant de fois qu'il le souhaite : un nouveau tour est possible dès que le lot précédent a été utilisé ou a expiré ; le lot gagné ne peut être utilisé qu'avec une commande passée sur le site comprenant au moins un plat payant (sandwich, libanais, tacos, panini, burger, assiette, pain pizza, barquette ou menu enfant).</p>
-  <h3>4. Lots et chances de gain</h3><p>Il n'y a pas de perdant : chaque tour fait gagner l'un des 3 lots suivants, avec la même chance (1 sur 3) : 4 tenders, 5 nuggets, ou 1 tiramisu au choix du parfum. Le tirage est fait au hasard par le serveur du site.</p>
+  <h3>4. Lots et chances de gain</h3><p>Il n'y a pas de perdant : chaque tour fait gagner l'un des 3 lots suivants, avec la même chance (1 sur 3) : 3 tenders, 5 nuggets, ou 1 tiramisu au choix du parfum. Le tirage est fait au hasard par le serveur du site.</p>
   <h3>5. Utilisation</h3><p>Le lot est ajouté gratuitement à la commande, dans les ${REWARD_HOURS} heures qui suivent le tour de roue, une seule fois, à raison d'un lot par commande. Le lot n'est ni remboursable, ni échangeable contre des espèces ou un autre produit, ni utilisable au comptoir ou sur une plateforme de livraison. Si la commande est annulée, le lot peut être réutilisé tant qu'il est valable.</p>
   <h3>6. Données</h3><p>Seuls le résultat du tirage, un code de lot et une empreinte anonymisée de l'adresse IP (pour limiter les abus) sont enregistrés, pour la durée de l'opération.</p>
   <h3>7. Modification</h3><p>L'organisateur peut modifier ou arrêter l'opération à tout moment ; les lots déjà gagnés restent utilisables jusqu'à leur date de fin.</p>`,
@@ -2046,7 +2129,7 @@ function wheelSVG(){
   const dots=Array.from({length:18},(_,i)=>{const t=(i*20-90)*Math.PI/180;return `<circle cx="${(c+(Ro-5)*Math.cos(t)).toFixed(1)}" cy="${(c+(Ro-5)*Math.sin(t)).toFixed(1)}" r="3" fill="${i%2?"#FFC56B":"#fff"}"/>`;}).join("");
   const sl=WHEEL.map((k,i)=>{const [bg,fg]=WHEEL_COL[k],st=360/n,mid=(i+.5)*st;
     return `<path d="M${c} ${c}L${pt(i*st)}A${R} ${R} 0 0 1 ${pt((i+1)*st)}Z" fill="${bg}" stroke="#1b1b1d" stroke-width="2"/><text transform="rotate(${(mid-90).toFixed(1)} ${c} ${c}) translate(${c+R-10} ${c})" text-anchor="end" dominant-baseline="middle" font-size="15" font-weight="800" fill="${fg}">${PRIZES[k].short}</text>`;}).join("");
-  return `<svg viewBox="0 0 260 268" role="img" aria-label="Roue : 4 tenders, 5 nuggets ou un tiramisu"><circle cx="${c}" cy="${c}" r="${Ro+4}" fill="#1b1b1d" stroke="#FF7A00" stroke-width="4"/>${dots}<g id="wheelG" style="transform-origin:${c}px ${c}px">${sl}</g><circle cx="${c}" cy="${c}" r="22" fill="#262628" stroke="#FF7A00" stroke-width="4"/><circle cx="${c}" cy="${c}" r="7" fill="#FF7A00"/><path d="M${c-15} 2h30l-15 28z" fill="#fff" stroke="#262628" stroke-width="3" stroke-linejoin="round"/></svg>`;
+  return `<svg viewBox="0 0 260 268" role="img" aria-label="Roue : 3 tenders, 5 nuggets ou un tiramisu"><circle cx="${c}" cy="${c}" r="${Ro+4}" fill="#1b1b1d" stroke="#FF7A00" stroke-width="4"/>${dots}<g id="wheelG" style="transform-origin:${c}px ${c}px">${sl}</g><circle cx="${c}" cy="${c}" r="22" fill="#262628" stroke="#FF7A00" stroke-width="4"/><circle cx="${c}" cy="${c}" r="7" fill="#FF7A00"/><path d="M${c-15} 2h30l-15 28z" fill="#fff" stroke="#262628" stroke-width="3" stroke-linejoin="round"/></svg>`;
 }
 const RW_RULES=`Lot offert avec au moins un plat acheté sur le site, valable ${REWARD_HOURS} h, 1 lot par commande. Rejouez après chaque commande ! <a href="#" data-legal="jeu">Règlement</a>`;
 const wheelOn=()=>!REWARD_END||Date.now()<Date.parse(REWARD_END);
@@ -2066,7 +2149,7 @@ function renderWheel(){
   }else{
     b.innerHTML=`<h3>🎡 Tour de roue offert !</h3><p class="sub">Pas de perdant : 100 % gagnant !</p>
       <div class="rw-svg">${wheelSVG()}</div>
-      <div class="rw-chips"><span>4 tenders</span><span>5 nuggets</span><span>1 tiramisu au choix</span></div>
+      <div class="rw-chips"><span>3 tenders</span><span>5 nuggets</span><span>1 tiramisu au choix</span></div>
       <button class="btn btn-primary full" id="rwSpin">Tourner la roue</button><p class="mini-note" style="margin-top:10px">${RW_RULES}</p>`;
     $("#rwSpin").onclick=spin;
   }
@@ -2088,7 +2171,7 @@ function renderBanner(){
   if(!r&&!wheelOn()){ bn.hidden=true; return; }
   bn.hidden=false;
   bn.innerHTML=r?`🎁 <span>Votre lot : <b>${esc(PRIZES[r.prize].label)}</b><br><small>avec un plat acheté, jusqu'à ${fmtExp(r.expires_at)}</small></span><span class="go">Commander</span>`
-    :`🎡 <span><b>Tour de roue offert !</b> Pas de perdant :<br><small>4 tenders, 5 nuggets ou un tiramisu à gagner</small></span><span class="go">Tourner</span>`;
+    :`🎡 <span><b>Tour de roue offert !</b> Pas de perdant :<br><small>3 tenders, 5 nuggets ou un tiramisu à gagner</small></span><span class="go">Tourner</span>`;
 }
 $("#rwBanner").onclick=()=>{ const r=myReward(); if(r){ location.hash="#carte"; order.noGift=false; step="cart"; renderCart(); openLayer($("#drawer")); } else openWheel(); };
 $("#rwX").onclick=closeAll;

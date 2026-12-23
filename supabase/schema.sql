@@ -157,3 +157,21 @@ create index if not exists orders_tel_reward_idx on orders (tel) where reward_co
 alter table rewards enable row level security;
 revoke all on rewards from anon, authenticated;
 grant select, insert, update, delete on rewards to service_role;
+
+-- ===== Validation des commandes par la cuisine (déc. 2026) =====
+-- a_valider : la commande attend « Accepter » / « Refuser » sur l'écran cuisine ; refusee : refusée par la cuisine
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check
+  check (status in ('attente_paiement','a_valider','recue','preparation','prete','livraison','terminee','annulee','refusee'));
+alter table public.orders alter column status set default 'a_valider';
+grant select on public.staff to service_role;
+create or replace function public.order_guard(p_tel text, p_email text, p_ip text) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'blocked', exists (select 1 from blocked b where (b.tel <> '' and b.tel = p_tel) or (b.email <> '' and b.email = lower(p_email))),
+    'active', (select count(*) from orders o where o.pay = 'boutique' and o.status in ('a_valider','recue','preparation','prete','livraison')
+                 and o.created_at > now() - interval '4 hours'
+                 and (o.tel = p_tel or lower(o.email) = lower(p_email) or (p_ip <> '' and o.ip = p_ip))),
+    'recent', (select count(*) from orders o where p_ip <> '' and o.ip = p_ip and o.created_at > now() - interval '1 hour')
+  );
+$$;

@@ -1,4 +1,4 @@
-// POST /api/stripe-webhook : Stripe confirme le paiement → la commande part en cuisine
+// POST /api/stripe-webhook : Stripe confirme le paiement → la commande part en cuisine (à valider)
 import { json, sb, verifyStripe } from "../../lib/server.js";
 import { sendConfirmation } from "../../lib/mail.js";
 
@@ -11,7 +11,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   try {
     if (ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded") {
       if (s.payment_status === "paid") {
-        const rows = await sb(env, `orders?id=eq.${id}&status=eq.attente_paiement`, { method: "PATCH", body: JSON.stringify({ paid: true, status: "recue" }) });
+        const rows = await sb(env, `orders?id=eq.${id}&status=eq.attente_paiement`, { method: "PATCH", body: JSON.stringify({ paid: true, status: "a_valider" }) });
         if (rows && rows[0]) waitUntil(sendConfirmation(env, rows[0]));   // un seul envoi, même si Stripe renvoie l'événement
       }
     } else if (ev.type === "checkout.session.expired" || ev.type === "checkout.session.async_payment_failed") {
